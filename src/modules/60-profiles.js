@@ -12,6 +12,15 @@ const COLORS = ['orange', 'gold', 'red', 'green', 'blue', 'purple', 'pink', 'tea
 const PER_PROFILE_KV = ['modpacks:installed', 'modpacks:export', 'versions:history', 'activity:backfilled', 'chat:clearedBefore'];
 const slug = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').slice(0, 40) || 'profile';
 
+// A start script that cds into the server folder and runs "../jdk/bin/java" breaks once that folder is a symlink:
+// the kernel resolves ".." from the real folder, inside the profiles dir. Returns the script with the path made absolute.
+export function pinJavaPath(text, dir) {
+  return text.replace(/(^|\s)(["']?)(\.\.\/(?:[^\s"']*\/)?java)\2(?=\s|$)/gm, (_, pre, quote, rel) => {
+    const abs = path.posix.resolve(dir, rel);
+    return pre + (/^[\w@%+=:,./-]+$/.test(abs) ? quote + abs + quote : q(abs));
+  });
+}
+
 export default function profiles(ctx) {
   const { app, server: getServer, db } = ctx;
   const cache = new Map(); // sid → { at, data }
@@ -137,6 +146,11 @@ export default function profiles(ctx) {
       if (!same && s.running) throw new HttpError(409, 'the profiles folder is on another disk: stop the server first');
       const target = path.posix.join(L.pdir, id);
       const rel = path.posix.relative(L.parent, target);
+      if (s.startScript) {
+        const text = (await s.host.readFile(s.startScript)).toString('utf8');
+        const next = pinJavaPath(text, L.dir);
+        if (next !== text) { await s.host.writeFile(s.startScript + '.bak', text); await s.host.writeFile(s.startScript, next); }
+      }
       await s.host.sh(`cd ${q(L.parent)} && [ -d ${q(L.dir)} ] && [ ! -L ${q(L.dir)} ] && [ ! -e ${q(target)} ] && mv -T ${q(L.dir)} ${q(target)} && ln -s ${q(rel)} ${q(L.dir)}`);
       await writeMeta(s, target, { name, description: String(body.description || ''), color: COLORS.includes(body.color) ? body.color : 'orange', createdAt: Date.now(), lastActiveAt: Date.now(), mcVersion: s.status.version || null });
       s.profileId = id; s.backupDir = path.posix.join(s.baseBackupDir ?? s.backupDir, id);
