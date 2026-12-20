@@ -1,0 +1,15 @@
+{
+  "listen": { "host": "127.0.0.1", "port": 8566 },
+  "dataDir": "~/.local/share/spawnpoint-dev/data",
+  "servers": [
+    {
+      "id": "test", "name": "Test server (magi)",
+      "host": { "type": "local" },
+      "dir": "~/.local/share/spawnpoint-dev/instances/main/server",
+      "service": { "type": "systemd", "scope": "user", "unit": "spawnpoint-test@main.service" },
+      "console": { "fifo": "$XDG_RUNTIME_DIR/spawnpoint-test-main.stdin" },
+      "startScript": "~/.local/share/spawnpoint-dev/instances/main/start.sh",
+      "backupDir": "~/.local/share/spawnpoint-dev/instances/main/backups"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+node_modules/
+*.log
+dev/config.*.json
+!dev/config.dev.json
+/data/

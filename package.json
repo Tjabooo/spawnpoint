@@ -1,0 +1,14 @@
+{
+  "name": "spawnpoint",
+  "version": "0.1.0",
+  "description": "A web dashboard for running a Minecraft server: console, players, mods, modpacks, versions, backups and more.",
+  "type": "module",
+  "bin": { "spawnpoint": "bin/spawnpoint.js" },
+  "scripts": {
+    "start": "node bin/spawnpoint.js",
+    "dev": "SPAWNPOINT_CONFIG=dev/config.dev.json node --watch-path=src bin/spawnpoint.js",
+    "test": "node --test test/"
+  },
+  "engines": { "node": ">=22.5" },
+  "license": "MIT"
+}

@@ -1,0 +1,26 @@
+{
+  "listen": { "host": "127.0.0.1", "port": 8565 },
+  "password": null,
+  "dataDir": "~/.local/share/spawnpoint",
+  "servers": [
+    {
+      "id": "main",
+      "name": "My server",
+      "address": "mc.example.com",
+      "host": { "type": "ssh", "target": "my-server-host" },
+      "dir": "~/minecraft/server",
+      "service": { "type": "systemd", "scope": "user", "unit": "minecraft.service" },
+      "console": { "fifo": "$XDG_RUNTIME_DIR/minecraft.stdin" },
+      "startScript": "~/minecraft/start.sh",
+      "backupDir": "~/minecraft/backups",
+      "tunnel": { "unit": "playit.service", "label": "playit.gg" }
+    },
+    {
+      "id": "local",
+      "name": "Local test server",
+      "host": { "type": "local" },
+      "dir": "~/minecraft-test/server",
+      "service": { "type": "systemd", "scope": "user", "unit": "minecraft-test.service" }
+    }
+  ]
+}
