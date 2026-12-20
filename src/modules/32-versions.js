@@ -6,6 +6,7 @@ import { HttpError } from '../http.js';
 import { q } from '../host.js';
 import { fabricMeta, mojang, modrinth, bestInstaller, cmpVersion, seriesSiblings } from '../modrinth.js';
 import { openHostZip, hostDownload, loadersFor, pool, satisfies } from '../contentlib.js';
+import { ensureJava } from '../serverjava.js';
 import { Job, safetyBackup, startAndVerify, withLock } from '../contentjob.js';
 
 const KNOWN_JARS = ['fabric-server-launch.jar', 'quilt-server-launch.jar', 'server.jar', 'minecraft_server.jar'];
@@ -112,6 +113,12 @@ export default function versions(ctx) {
     return res?.javaVersion?.majorVersion ?? null;
   }
 
+  async function useJavaFor(server, mc, job) {
+    const major = await javaNeeded(mc);
+    if (major) await ensureJava(server, major, (m) => job?.log(m));
+    else job?.log(`couldn't look up which Java Minecraft ${mc} needs; keeping the current one`);
+  }
+
   // Order of game versions, newest first, so snapshots compare correctly.
   async function isDowngrade(from, to) {
     if (!from || !to || from === to) return false;
@@ -195,6 +202,7 @@ export default function versions(ctx) {
     }
     const had = await server.host.exists(jarAbs);
     await server.host.sh(`${had ? `cp -f -- ${q(jarAbs)} ${q(jarAbs + '.old')} && ` : ''}mv -f -- ${q(tmp)} ${q(jarAbs)}`);
+    await useJavaFor(server, mc, job);
     curCache.delete(server.id);
     return { jar: path.posix.relative(server.dir, jarAbs), jarOld: had ? path.posix.relative(server.dir, jarAbs + '.old') : null, loaderVersion, installer };
   }
@@ -355,6 +363,7 @@ export default function versions(ctx) {
           job.start('install');
           if (rec.jarOld && await server.host.exists(server.resolve(rec.jarOld))) {
             await server.host.sh(`mv -f -- ${q(server.resolve(rec.jarOld))} ${q(server.resolve(rec.jar))}`);
+            await useJavaFor(server, rec.from.mc, job);
             job.done('install', `Restored ${rec.jar}`);
           } else job.skip('install', 'No old jar kept');
           job.start('mods');
@@ -412,7 +421,7 @@ export default function versions(ctx) {
     const [compat, needJava, downgrade] = await Promise.all([
       compatibility(s, { mc, loader: 'fabric', loaderVersion: query.loader || null }), javaNeeded(mc), isDowngrade(cur.mc, mc),
     ]);
-    return { ...compat, javaNeeded: needJava, java: cur.java, downgrade, from: cur.mc };
+    return { ...compat, javaNeeded: needJava, java: cur.java, javaAuto: !!s.startScript, downgrade, from: cur.mc };
   });
 
   app.post('/api/servers/:sid/versions/change', ({ params, body }) => withLock(ctx.server(params), () => change(ctx.server(params), body)));

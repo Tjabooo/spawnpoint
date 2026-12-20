@@ -147,11 +147,11 @@ export async function readModMeta(zip) {
 }
 
 // Download a file on the host (curl, else wget) into dest, verify its hash, then move into place atomically.
-export async function hostDownload(host, url, dest, { sha512, sha1, timeout = 600000 } = {}) {
+export async function hostDownload(host, url, dest, { sha512, sha256, sha1, timeout = 600000 } = {}) {
   if (!/^https:\/\//.test(url)) throw new Error(`refusing non-https download: ${url}`);
   const tmp = `${dest}.spawnpoint-dl`;
-  const algo = sha512 ? 'sha512' : sha1 ? 'sha1' : null;
-  const want = (sha512 || sha1 || '').toLowerCase();
+  const algo = sha512 ? 'sha512' : sha256 ? 'sha256' : sha1 ? 'sha1' : null;
+  const want = (sha512 || sha256 || sha1 || '').toLowerCase();
   const check = algo ? `h=$( (command -v ${algo}sum >/dev/null && ${algo}sum -- ${q(tmp)}) || openssl dgst -${algo} -r ${q(tmp)} ); h=\${h%% *}; [ "$h" = ${q(want)} ] || { rm -f -- ${q(tmp)}; echo "downloaded file does not match its ${algo} hash" >&2; exit 3; }; ` : '';
   const cmd = `set -e; mkdir -p -- ${q(path.posix.dirname(dest))}; `
     + `if command -v curl >/dev/null; then curl -fsSL --retry 2 --connect-timeout 20 -A ${q(USER_AGENT)} -o ${q(tmp)} ${q(url)}; `
@@ -199,6 +199,31 @@ export async function pool(items, n, fn) {
 
 // Make a filename safe for the mods folder.
 export const safeFileName = (n) => String(n).replace(/[/\\\0]/g, '_').replace(/^\.+/, '').slice(0, 200);
+
+// Packs sometimes mark a library "client only" although a server mod needs it. Given the installed mods' metadata and the
+// skipped files, return the skipped ones something depends on (and what those need in turn). load(file) reads a skipped
+// file's metadata; likely matches (by file name) are read first and reading stops once nothing is missing.
+export async function neededSkipped(metas, skipped, load) {
+  const flat = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const have = new Set(metas.map((m) => m?.id).filter(Boolean));
+  const missing = new Set();
+  const want = (m) => { for (const d of m?.depends || []) if (!have.has(d) && !/^(minecraft|java|fabricloader|fabric|fabric-.*)$/.test(d)) missing.add(d); };
+  metas.forEach(want);
+  const seen = new Map(); const out = [];
+  const read = async (f) => { if (!seen.has(f)) seen.set(f, await load(f)); return seen.get(f); };
+  const find = async (id) => {
+    const named = (f) => flat(path.posix.basename(f.path)).includes(flat(id));
+    for (const f of [...skipped].sort((a, b) => named(b) - named(a))) { const m = await read(f); if (m?.id === id) return { f, m }; }
+    return null;
+  };
+  for (const id of missing) { // the set grows while we add libraries
+    if (have.has(id)) continue;
+    const hit = await find(id);
+    if (!hit || hit.m.environment === 'client') continue; // bundled inside another mod, or really client-only
+    have.add(id); out.push({ ...hit.f, id }); want(hit.m);
+  }
+  return out;
+}
 
 // Does version satisfy a Fabric-style dependency range? Handles ">=1.2 <2", "~1.2", "^1.2", "1.2.x", "*", "=1.2" and
 // arrays (any of). Unknown syntax counts as satisfied, so we only warn when we're sure.

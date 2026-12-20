@@ -123,14 +123,21 @@ export class McServer extends EventEmitter {
   async readJson(rel, fallback) { try { return JSON.parse(await this.readText(rel)); } catch (e) { if (fallback !== undefined) return fallback; throw e; } }
 
   // Java binary the server runs with: the live process's, else config "java", else the one in the start script, else java.
-  async javaPath() {
-    if (this.status.service.pid) {
+  // configured: ignore the live process and say what the next start will use.
+  async javaPath({ configured = false } = {}) {
+    if (!configured && this.status.service.pid) {
       const exe = (await this.host.sh(`readlink /proc/${this.status.service.pid}/exe`).catch(() => '')).trim();
       if (exe) return exe;
     }
     if (this.cfg.java) return this.host.expand(this.cfg.java);
     if (this.startScript) {
       const text = (await this.host.readFile(this.startScript).catch(() => Buffer.from(''))).toString();
+      if (text.includes('.java/bin')) { // a JDK linked into the server folder, see serverjava.js
+        const linked = path.posix.join(this.dir, '.java/bin/java');
+        if (await this.host.exists(linked)) return linked;
+        const bin = text.match(/^\s*JDK_BIN=(["']?)(\/.+?)\1\s*$/m);
+        if (bin) return `${bin[2]}/java`;
+      }
       const m = text.match(/(?:^|\s)((?:\S*\/)?java)\s/m);
       if (m && m[1].includes('/')) return m[1].startsWith('/') ? m[1] : path.posix.resolve(this.dir, m[1]);
     }
@@ -371,6 +378,9 @@ export class McServer extends EventEmitter {
   #watchLog(l) {
     if (/Server empty for \d+ seconds, pausing/.test(l.msg)) { this.status.paused = true; this.#emitStatus(); }
     else if (/ joined the game$/.test(l.msg)) { this.status.paused = false; }
+    // without the management API (before 1.21.9) the log is the only place that tells the version
+    const v = l.msg.match(/^(?:Loading Minecraft|Starting minecraft server version) (\S+)/);
+    if (v) this.status.version = v[1];
     if (/^Done \([\d.]+s\)! For help/.test(l.msg)) { if (this.running) this.status.readyAt = Date.now(); this.mgmt?.kick(); this.#poll(); }
   }
 }

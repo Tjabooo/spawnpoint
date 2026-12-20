@@ -75,7 +75,10 @@ export function startAndVerify(server, { timeoutMs = 10 * 60e3, onLine, start = 
       lines.push(l); if (lines.length > 400) lines.shift();
       onLine?.(l);
       if (/^Done \([\d.,]+s\)!/.test(l.msg)) done(true, null);
-      else if (/Incompatible mods? found|Mod resolution failed|Failed to start the minecraft server|Encountered an unexpected exception|This crash report has been saved/i.test(l.msg)) {
+      else if (/Incompatible mods? found|Mod resolution failed/i.test(l.msg)) {
+        // it fails the same way every time, so don't leave the service restarting forever
+        setTimeout(() => { done(false, firstError(lines) || l.msg); if (server.unit) server.stopAndWait().catch(() => {}); }, 1500);
+      } else if (/Failed to start the minecraft server|Encountered an unexpected exception|This crash report has been saved/i.test(l.msg)) {
         setTimeout(() => done(false, firstError(lines) || l.msg), 1500);
       }
     };

@@ -7,7 +7,7 @@ import { HttpError } from '../http.js';
 import { q } from '../host.js';
 import { modrinth, USER_AGENT, cmpVersion } from '../modrinth.js';
 import { readZip, writeZip, writeTar, safeRelPath } from '../ziputil.js';
-import { hostDownload, hostList, pool } from '../contentlib.js';
+import { hostDownload, hostList, pool, readModMeta, neededSkipped } from '../contentlib.js';
 import { Job, safetyBackup, startAndVerify, withLock } from '../contentjob.js';
 import { readBody } from './30-mods.js';
 
@@ -164,7 +164,7 @@ export default function modpacks(ctx) {
       projectId: pl.project?.id || null, slug: pl.project?.slug || null, title: pl.project?.title || pl.pack.name, icon: pl.project?.icon || null, versionId: pl.source.versionId,
       versionNumber: pl.pack.versionNumber, name: pl.pack.name, mc: pl.target.mc, loader: pl.pack.loader, loaderVersion: pl.target.loaderVersion, installedAt: Date.now(),
       source: pl.source.versionId ? 'modrinth' : 'upload', stash, files: [], overrides: prev?.overrides || [], previous: prev?.previous || pl.current, mods: pl.counts.serverMods,
-      firstInstalledAt: prev?.firstInstalledAt || Date.now(),
+      firstInstalledAt: prev?.firstInstalledAt || Date.now(), worldAside: prev?.worldAside || null,
     };
     const fail = (step, msg) => { job.fail(step, msg); throw new Error(msg); };
     const wasRunning = server.running;
@@ -191,6 +191,9 @@ export default function modpacks(ctx) {
         try { const r = await ctx.services.versions.installJar(server, { mc: pl.target.mc, loader: 'fabric', loaderVersion: pl.target.loaderVersion }, job); rec.jarOld = r.jarOld; rec.jar = r.jar; job.done('version', `Now Minecraft ${pl.target.mc} with Fabric ${r.loaderVersion}`); }
         catch (e) { fail('version', e.message); }
       } else job.skip('version', `Already on Minecraft ${pl.current.mc}${pl.current.loaderVersion ? ` with Fabric ${pl.current.loaderVersion}` : ''}`);
+
+      // worlds don't open on an older Minecraft: keep this one aside and let the pack make its own
+      if (pl.downgrade) { rec.worldAside = { mc: pl.current.mc, moved: await moveWorld(server) }; for (const m of rec.worldAside.moved) job.log(`set the world aside: ${m.from} → ${m.to}`); }
 
       job.start('aside');
       await H.sh(`mkdir -p -- ${q(R(stash + '/mods'))}`);
@@ -242,6 +245,10 @@ export default function modpacks(ctx) {
         job.done('overrides', `${ov.files.size} files${ov.skipped ? ` (${ov.skipped} client-only skipped)` : ''}`);
       } else job.skip('overrides', 'The pack has no overrides');
 
+      ctx.services.mods?.invalidate(server);
+      const extra = await addNeededLibraries(server, index, files, rec, job).catch((e) => { job.log(`couldn't check for missing libraries: ${e.message}`); return 0; });
+      if (extra) job.detail('download', `${files.length + extra} files downloaded and checked (${extra} marked client-only, but server mods need ${extra === 1 ? 'it' : 'them'})`);
+
       db.setKv(server.id, 'modpacks:installed', rec);
       ctx.services.mods?.invalidate(server); ctx.services.versions?.forget(server);
       if (body.start === false) { job.skip('start', 'Left stopped'); job.skip('verify', 'Start the server to check it'); return; }
@@ -254,6 +261,39 @@ export default function modpacks(ctx) {
       job.done('verify', `Up and running in ${v.seconds}s`);
     });
     job.finish(true, { result: { installed: rec } });
+  }
+
+  async function addNeededLibraries(server, index, installed, rec, job) {
+    const got = new Set(installed.map((f) => f.path));
+    const skipped = (index.files || []).filter((f) => !got.has(f.path) && /^mods\/.+\.jar$/i.test(safeRelPath(f.path) || '') && (f.downloads || []).some((u) => /^https:\/\//.test(u)));
+    const metas = (await ctx.services.mods.inventory(server, { identify: false, fresh: true })).filter((m) => m.enabled).map((m) => m.meta);
+    const url = (f) => f.downloads.find((u) => /^https:\/\//.test(u));
+    const need = await neededSkipped(metas, skipped, async (f) => {
+      const res = await fetch(url(f), { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(120000) });
+      if (!res.ok) return null;
+      try { return await readModMeta(readZip(Buffer.from(await res.arrayBuffer()))); } catch { return null; }
+    });
+    for (const f of need) {
+      const rel = safeRelPath(f.path);
+      await hostDownload(server.host, url(f), server.resolve(rel), { sha512: f.hashes?.sha512, sha1: f.hashes?.sha1 });
+      rec.files.push(rel); rec.mods++;
+      job.log(`added ${path.posix.basename(rel)}: the pack marks it client-only, but a server mod needs ${f.id}`);
+    }
+    return need.length;
+  }
+
+  // Move the current world's folders to <name>.old-<time>. Returns [{ from, to }].
+  async function moveWorld(server) {
+    const level = server.props['level-name'] || 'world';
+    const ts = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+    const moved = [];
+    for (const from of [level, `${level}_nether`, `${level}_the_end`]) {
+      if (!await server.host.exists(server.resolve(from))) continue;
+      const to = `${from}.old-${ts}`;
+      await server.host.sh(`mv -T -- ${q(server.resolve(from))} ${q(server.resolve(to))}`);
+      moved.push({ from, to });
+    }
+    return moved;
   }
 
   async function uninstall(server, body) {
@@ -289,6 +329,10 @@ export default function modpacks(ctx) {
         if (restoreVersion) {
           job.start('version', `Minecraft ${rec.previous.mc}, Fabric ${rec.previous.loaderVersion}`);
           const r = await ctx.services.versions.installJar(server, { mc: rec.previous.mc, loader: 'fabric', loaderVersion: rec.previous.loaderVersion }, job);
+          if (rec.worldAside?.moved?.length && await H.exists(R(rec.worldAside.moved[0].to))) {
+            for (const m of await moveWorld(server)) job.log(`kept the pack's world: ${m.to}`);
+            for (const m of rec.worldAside.moved) if (await H.exists(R(m.to))) { await H.sh(`mv -T -- ${q(R(m.to))} ${q(R(m.from))}`); job.log(`put your world back: ${m.from}`); }
+          }
           job.done('version', `Back on Minecraft ${rec.previous.mc} with Fabric ${r.loaderVersion}`);
         } else job.skip('version', 'Version stays as it is');
         db.setKv(server.id, 'modpacks:installed', null);

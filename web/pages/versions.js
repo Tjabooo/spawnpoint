@@ -160,7 +160,8 @@ export default {
       const rows = [...cp.rows].sort((a, b) => order[a.status] - order[b.status] || a.name.localeCompare(b.name));
       const items = [];
       if (downgrade) items.push(callout('danger', 'alert', `Going back from ${cp.from} to ${cp.mc}`, ' Worlds can’t be moved to an older Minecraft version: blocks, items or whole chunks may be lost or the world may refuse to load. A backup is made first and you’ll have to type the version to confirm. Restoring that backup is the only way back.'));
-      if (cp.javaNeeded && cp.java?.major && cp.java.major < cp.javaNeeded) items.push(callout('danger', 'cpu', `Minecraft ${cp.mc} needs Java ${cp.javaNeeded}`, ` The server uses Java ${cp.java.major}. Install a newer Java and point the start command at it first, or the server won’t start.`));
+      if (cp.javaNeeded && cp.java?.major && cp.java.major !== cp.javaNeeded && cp.javaAuto) items.push(callout('info', 'cpu', `Java ${cp.javaNeeded} comes along`, ` Minecraft ${cp.mc} is made for Java ${cp.javaNeeded}; the server uses Java ${cp.java.major}. It is switched for this server only, and downloaded if the host doesn’t have it.`));
+      else if (cp.javaNeeded && cp.java?.major && cp.java.major < cp.javaNeeded) items.push(callout('danger', 'cpu', `Minecraft ${cp.mc} needs Java ${cp.javaNeeded}`, ` The server uses Java ${cp.java.major}. Install a newer Java and point the start command at it first, or the server won’t start.`));
       if (cp.offline) items.push(callout('warn', 'wifi', "Can't reach Modrinth", ' Mod compatibility is unknown right now.'));
       const nc = needsCallout(cp); if (nc) items.push(nc);
       const total = cp.rows.length;

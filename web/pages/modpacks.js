@@ -124,7 +124,7 @@ export default {
         pl.pack.summary ? h('p.small.muted', { style: { margin: 0 } }, pl.pack.summary) : null,
         !pl.installable ? callout('danger', 'alert', 'Can’t install this pack here', ` ${pl.reason}`) : null,
         nothing ? callout('warn', 'alert', 'Nothing for the server', ' Every mod in this pack is client-only: it’s meant for players, not servers. Share it with your friends instead, or pick a server pack.') : null,
-        pl.downgrade && !nothing ? callout('danger', 'alert', `This pack uses an older Minecraft (${pl.target.mc})`, ` Your world was last played on ${pl.current.mc}. Opening it on an older version can lose blocks or chunks. A backup is made first.`) : null,
+        pl.downgrade && !nothing ? callout('danger', 'alert', `This pack uses an older Minecraft (${pl.target.mc})`, ` Your world was last played on ${pl.current.mc}. Worlds don’t open on an older version, so yours is set aside and the pack starts a new one. Uninstalling the pack brings yours back.`) : null,
         pl.installable && !nothing ? h('div', h('div.cx-sec', 'What happens'), h('ol.cx-plan-steps',
           step('archive', 'Back up the world, mods and config', null),
           step('stop', ctx.status?.service?.state === 'active' ? `Stop the server${ctx.status.players?.length ? ` (${ctx.status.players.length} online get kicked)` : ''}` : 'The server is stopped', null),
