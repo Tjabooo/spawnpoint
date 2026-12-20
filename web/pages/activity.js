@@ -267,6 +267,7 @@ export default {
     tabHost.append(tabsEl);
 
     ctx.on('activity', (ev) => { tl?.onEvent(ev); if (st.summary) { st.summary.counts[ev.kind] = (st.summary.counts[ev.kind] || 0) + 1; st.summary.total++; } refreshSoon(); });
+    ctx.on('chat-cleared', () => { tl?.reload(); loadSummary(); });
     const refreshSoon = debounce(loadSummary, 3000);
     ctx.onRoute((sub, query) => tabsEl.show(query.get('tab') === 'audit' ? 'audit' : 'timeline'));
     loadSummary();

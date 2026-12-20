@@ -8,6 +8,8 @@ import { HttpError } from '../http.js';
 import { q } from '../host.js';
 import { parseMessage, parseLogText, at, isPlayerName } from '../mclog.js';
 
+// What the Chat page calls chat history (Clear chat history deletes only these; joins, deaths and playtime stay).
+export const CHAT_KINDS = ['chat', 'say', 'whisper'];
 const KINDS = ['join', 'leave', 'chat', 'say', 'whisper', 'death', 'advancement', 'kick', 'ban', 'pardon', 'op', 'deop', 'whitelist', 'ipban', 'denied', 'start', 'stop', 'crash', 'lag', 'profile'];
 const DAY = 86400e3;
 const LAG_MERGE_MS = 10 * 60e3;
@@ -52,6 +54,8 @@ export default function activity(ctx) {
   function insert(server, ev, { key, window, live = true } = {}) {
     const s = S(server);
     const ts = ev.ts || Date.now();
+    // cleared chat stays cleared: latest.log and Rescan would otherwise read it straight back in
+    if (CHAT_KINDS.includes(ev.kind) && ts <= chatClearedBefore(server)) return null;
     if (key && db.prepare('SELECT 1 FROM activity_events WHERE server = ? AND key = ? AND ts BETWEEN ? AND ? LIMIT 1').get(sk(server), key, ts - 26 * 3600e3, ts + 26 * 3600e3)) return null;
     if (window) {
       const dup = db.prepare(`SELECT * FROM activity_events WHERE server = ? AND kind = ? AND COALESCE(player, '') = ? AND ts BETWEEN ? AND ? ORDER BY ts DESC LIMIT 1`)
@@ -341,6 +345,33 @@ export default function activity(ctx) {
   });
 
   // ---------- chat ----------
+  // Clearing chat history deletes chat/say/whisper rows for the current profile and remembers the cutoff, so the
+  // same lines in the server's logs (latest.log is re-read on every start) are never imported again.
+  function chatClearedBefore(server) { return db.getKv(server.id, 'chat:clearedBefore', 0); }
+  const chatCutoff = (olderThan) => {
+    const ms = Number(olderThan) || 0;
+    if (ms < 0 || !Number.isFinite(ms)) throw new HttpError(400, 'olderThan must be a positive number of milliseconds');
+    return Date.now() - ms;
+  };
+  const chatWhere = `server = ? AND kind IN (${CHAT_KINDS.map(() => '?').join(',')}) AND ts <= ?`;
+  function chatHistory(server, olderThan) {
+    const before = chatCutoff(olderThan);
+    const r = db.prepare(`SELECT COUNT(*) AS n, MIN(ts) AS first FROM activity_events WHERE ${chatWhere}`).get(sk(server), ...CHAT_KINDS, before);
+    const total = db.prepare(`SELECT COUNT(*) AS n FROM activity_events WHERE server = ? AND kind IN (${CHAT_KINDS.map(() => '?').join(',')})`).get(sk(server), ...CHAT_KINDS).n;
+    return { count: r.n, first: r.first, total, before, clearedBefore: chatClearedBefore(server) || null };
+  }
+  function clearChat(server, olderThan) {
+    const before = chatCutoff(olderThan);
+    const r = db.prepare(`DELETE FROM activity_events WHERE ${chatWhere}`).run(sk(server), ...CHAT_KINDS, before);
+    db.setKv(server.id, 'chat:clearedBefore', Math.max(chatClearedBefore(server), before));
+    const deleted = Number(r.changes);
+    db.audit(server.id, 'chat:clear', { olderThan: Number(olderThan) || 0, deleted });
+    server.emit('push', { type: 'chat-cleared', data: { before, deleted } });
+    return { deleted, before };
+  }
+  app.get('/api/servers/:sid/chat/history', ({ params, query }) => chatHistory(ctx.server(params), query.olderThan));
+  app.delete('/api/servers/:sid/chat/history', ({ params, query }) => clearChat(ctx.server(params), query.olderThan));
+
   // body: { text, mode: 'say'|'styled', to?, color?, bold?, italic?, prefix? }
   async function sendChat(server, body) {
     const text = String(body.text ?? '').replace(/[\r\n]+/g, ' ').trim();

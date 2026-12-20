@@ -9,7 +9,7 @@ const META = '.spawnpoint-profile.json';
 const COLORS = ['orange', 'gold', 'red', 'green', 'blue', 'purple', 'pink', 'teal'];
 // Module state in the db that describes the server folder, not the server: stashed per profile on every switch so
 // e.g. the Modpacks page doesn't show (or undo) the other profile's pack.
-const PER_PROFILE_KV = ['modpacks:installed', 'modpacks:export', 'versions:history', 'activity:backfilled'];
+const PER_PROFILE_KV = ['modpacks:installed', 'modpacks:export', 'versions:history', 'activity:backfilled', 'chat:clearedBefore'];
 const slug = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').slice(0, 40) || 'profile';
 
 export default function profiles(ctx) {

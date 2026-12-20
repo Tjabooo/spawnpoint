@@ -1,13 +1,20 @@
 // Chat: the server's chat like a messaging app. Player messages with faces, joins/deaths/advancements inline,
 // day separators, sticky scroll, and a composer that broadcasts as the server (styled /tellraw or plain /say),
 // whispers to one player and autocompletes @mentions of online players.
-import { h, clear, icon, btn, iconBtn, toast, menu, empty, skeleton, head, seg, dateTime, switchEl, debounce, useCss } from '/js/ui.js';
+import { h, clear, icon, btn, iconBtn, toast, menu, modal, empty, skeleton, head, seg, dateTime, switchEl, debounce, plural, useCss } from '/js/ui.js';
 import { usePeopleCss, eventText, kindIcon, dayLabel, hhmm, playerLink, MC_COLORS } from '/js/people.js';
 
 const CHAT_KINDS = ['chat', 'say', 'whisper'];
 const SYSTEM_KINDS = ['join', 'leave', 'death', 'advancement', 'kick', 'ban', 'start', 'stop', 'crash'];
 const GROUP_MS = 5 * 60e3;
 const STYLE_KEY = 'spawnpoint:chat-style';
+const DAY_MS = 86400e3;
+const CLEAR_RANGES = [
+  { value: 0, label: 'Any age' },
+  { value: DAY_MS, label: '1 day' },
+  { value: 7 * DAY_MS, label: '1 week' },
+  { value: 30 * DAY_MS, label: '1 month' },
+];
 
 export default {
   async mount(el, ctx) {
@@ -27,6 +34,7 @@ export default {
     const onlineCount = h('span.badge.green');
     const peopleBtn = btn('', { icon: 'users', kind: 'ghost', title: 'Online players', onclick: (e) => peopleMenu(e.currentTarget) });
     peopleBtn.classList.add('people-btn');
+    const clearBtn = iconBtn('trash', 'Clear chat history', () => clearHistory());
 
     const input = h('input.input.chat-input', { placeholder: 'Message everyone…', maxLength: 1000, autocomplete: 'off', spellcheck: true, 'aria-label': 'Message' });
     const toChip = h('button.to-chip', { type: 'button', onclick: (e) => targetMenu(e.currentTarget) });
@@ -39,7 +47,7 @@ export default {
 
     el.append(h('div.chat-layout',
       h('section.card.chat-main',
-        h('div.chat-bar', filterSeg, h('span.grow'), onlineCount, peopleBtn),
+        h('div.chat-bar', filterSeg, h('span.grow'), onlineCount, peopleBtn, clearBtn),
         h('div.chat-body', scroller, pill),
         composer),
       side));
@@ -140,6 +148,52 @@ export default {
       if (st.events.length === 1) renderAll(); else list.append(...nodesFor(ev));
       if (stick) toBottom(false); else { st.unseen++; updatePill(); }
     });
+
+    ctx.on('chat-cleared', () => reload());
+
+    // ---------- clear history ----------
+    function clearHistory() {
+      let range = 0; let seq = 0;
+      const summary = h('div.clear-summary');
+      const okBtn = btn('Delete', { kind: 'danger solid', icon: 'trash' });
+      const refresh = async () => {
+        const my = ++seq;
+        okBtn.disabled = true;
+        clear(summary, h('span.spinner'));
+        try {
+          const r = await ctx.api.get(`/chat/history?olderThan=${range}`);
+          if (my !== seq) return;
+          clear(summary, r.count
+            ? [h('b', plural(r.count, 'message')), h('span.muted', range ? ` of ${r.total} will be deleted, the newest from ${dateTime(r.before)}.` : ' will be deleted.')]
+            : h('span.muted', r.total ? `Nothing that old: all ${plural(r.total, 'message')} are newer.` : 'There is no chat to delete.'));
+          okBtn.disabled = !r.count;
+          okBtn.lastChild.textContent = r.count ? `Delete ${plural(r.count, 'message')}` : 'Delete';
+        } catch (e) { if (my === seq) clear(summary, h('span.err', e.message)); }
+      };
+      const m = modal({
+        title: 'Clear chat history', icon: 'trash',
+        body: h('div.col.clear-chat', { style: { gap: '14px' } },
+          h('div.field', h('span.label-text', 'Delete messages older than'), seg(CLEAR_RANGES, range, (v) => { range = v; refresh(); })),
+          summary,
+          h('ul.small.muted.clear-notes',
+            h('li', 'Removes player chat, /say and whispers from spawnpoint for this server', ctx.status?.profile?.name ? ` (profile ${ctx.status.profile.name})` : '', '. It can\'t be undone.'),
+            h('li', 'Joins, deaths, advancements and playtime stay.'),
+            h('li', 'Deleted messages are not read back in from the server\'s log files. Those files on the server keep their copy.'))),
+        foot: (close) => {
+          okBtn.onclick = async () => {
+            okBtn.classList.add('loading');
+            try {
+              const r = await ctx.api.del(`/chat/history?olderThan=${range}`);
+              toast.ok(r.deleted ? `Deleted ${plural(r.deleted, 'message')}` : 'Nothing to delete');
+              close(true);
+            } catch (e) { toast.error(e.message); } finally { okBtn.classList.remove('loading'); }
+          };
+          return [btn('Cancel', { kind: 'ghost', onclick: () => close(false) }), okBtn];
+        },
+      });
+      m.el.classList.add('pg-chat-clear');
+      refresh();
+    }
 
     // ---------- people (side panel) ----------
     function renderSide() {

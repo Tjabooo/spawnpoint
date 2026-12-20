@@ -18,7 +18,7 @@ profiles and every setting, in one place. It runs on your own machine and manage
   from the server's real command tree (players, items, entities, game rules, mod commands). Old log files are searchable.
 - **Players**: live cards (health, food, XP, position, held item), everyone who ever joined with playtime and stats, an
   inventory and ender-chest view with item icons, and actions: message, teleport, gamemode, give, heal, kick, ban, op…
-- **Chat**: a messaging-style chat with joins and deaths inline; send as the server with colours, whisper, @mentions.
+- **Chat**: a messaging-style chat with joins and deaths inline; send as the server with colours, whisper, @mentions; clear the chat history (all of it or only older messages).
 - **Access**: whitelist, operators with permission levels explained, bans with reasons and durations, IP bans.
 - **Activity**: a timeline of joins, chat, deaths, advancements, restarts and crashes (backfilled from old logs), plus an
   audit log of everything done in the dashboard.
