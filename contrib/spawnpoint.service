@@ -1,0 +1,14 @@
+# systemd user unit: copy to ~/.config/systemd/user/, adjust the path, then
+#   systemctl --user daemon-reload && systemctl --user enable --now spawnpoint
+[Unit]
+Description=spawnpoint Minecraft server dashboard
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/env node %h/spawnpoint/bin/spawnpoint.js
+Restart=on-failure
+RestartSec=5
+Nice=5
+
+[Install]
+WantedBy=default.target

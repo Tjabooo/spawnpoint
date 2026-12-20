@@ -3,7 +3,7 @@
   "dataDir": "~/.local/share/spawnpoint-dev/data",
   "servers": [
     {
-      "id": "test", "name": "Test server (magi)",
+      "id": "test", "name": "Test server",
       "host": { "type": "local" },
       "dir": "~/.local/share/spawnpoint-dev/instances/main/server",
       "service": { "type": "systemd", "scope": "user", "unit": "spawnpoint-test@main.service" },

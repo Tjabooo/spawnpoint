@@ -274,7 +274,7 @@ export function mcText(text, cls = 'mc') {
 }
 
 // ---------- player heads ----------
-// head('Tjaboob' | uuid, 'sm'|''|'lg'|'xl') → <img> that fills in once the skin loads (cached per session).
+// head('Steve' | uuid, 'sm'|''|'lg'|'xl') → <img> that fills in once the skin loads (cached per session).
 const headCache = new Map();
 export function head(who, size = '') {
   const img = h(`img.head${size ? '.' + size : ''}`, { alt: '', loading: 'lazy', draggable: false });

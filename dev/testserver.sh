@@ -1,5 +1,6 @@
 #!/bin/sh
-# Dev-only throwaway Minecraft servers on magi for spawnpoint testing.
+# Dev-only throwaway Minecraft servers on the dashboard machine for spawnpoint testing.
+# Needs a template server in $HOME/.local/share/spawnpoint-dev/template and a JDK in .../jdk (see docs/DEV.md).
 # usage: testserver.sh create NAME PORTBASE   (game=PORTBASE, rcon=+1, mgmt=+2)
 #        testserver.sh start|stop|restart|status|rm NAME
 set -e
