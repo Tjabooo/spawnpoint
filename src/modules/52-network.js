@@ -85,7 +85,8 @@ export default function network(ctx) {
     if (!s.cfg.address) return;
     const d = await lookup(s.cfg.address).catch(() => null);
     const t = await publicTarget(s, d);
-    const r = await tryPing({ host: t.host, port: t.port, hostname: s.cfg.address.split(':')[0] });
+    // like the real client: after an SRV lookup the handshake carries the SRV target (tunnels such as playit route on it)
+    const r = await tryPing({ host: t.host, port: t.port, hostname: t.via === 'srv' ? t.host : s.cfg.address.split(':')[0] });
     db.prepare('INSERT INTO network_pings (server, ts, ok, ms, players, error) VALUES (?, ?, ?, ?, ?, ?)')
       .run(s.id, Date.now(), r.ok ? 1 : 0, r.ok ? r.latency : null, r.ok ? r.players?.online ?? null : null, r.ok ? null : String(r.error).slice(0, 200));
     db.prepare('DELETE FROM network_pings WHERE server = ? AND ts < ?').run(s.id, Date.now() - KEEP_DAYS * 86400e3);
@@ -134,7 +135,7 @@ export default function network(ctx) {
     const lanTarget = lan && (isWildcard(bind) || bind === lan) ? { host: lan, port: gamePort } : null;
     const hostFw = await hostForward(s, gamePort, bind).catch(() => null);
     const [pubPing, lanPing, hostPing] = await Promise.all([
-      pub ? tryPing({ host: pub.host, port: pub.port, hostname: address.split(':')[0] }) : null,
+      pub ? tryPing({ host: pub.host, port: pub.port, hostname: pub.via === 'srv' ? pub.host : address.split(':')[0] }) : null,
       lanTarget ? tryPing({ host: lanTarget.host, port: lanTarget.port }) : null,
       hostFw ? tryPing({ host: hostFw.host, port: hostFw.port, hostname: isWildcard(bind) ? 'localhost' : bind }) : null,
     ]);
