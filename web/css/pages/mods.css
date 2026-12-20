@@ -1,0 +1,4 @@
+/* Mods page: layout lives in content.css (shared with modpacks/versions); page-only tweaks here. */
+.pg-mods .cx-installed { gap: 14px; }
+.pg-mods .cx-browse { gap: 14px; }
+.pg-mods .cx-project { gap: 14px; }

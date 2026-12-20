@@ -1,0 +1,42 @@
+/* Modpacks page (shared pieces in content.css) */
+.pg-modpacks .cx-mp { gap: 16px; }
+.pg-modpacks .cx-mp-none { padding: 20px; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.pg-modpacks .cx-mp-none p { margin: 4px 0 0; max-width: 720px; font-size: 13.5px; }
+.pg-modpacks .cx-mp-none-ic { width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; background: var(--orange-soft); color: var(--orange); flex: none; }
+.pg-modpacks .cx-mp-none-ic svg { width: 26px; height: 26px; }
+.pg-modpacks .cx-mp-cur { padding: 20px; display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+.pg-modpacks .cx-mp-cur > .grow { display: flex; flex-direction: column; gap: 4px; min-width: 240px; }
+.pg-modpacks .cx-mp-cur .cx-v-up, .cx-v-up { display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: var(--r); background: var(--panel-2); border: 1px solid var(--line-soft); margin-top: 10px; }
+.pg-modpacks .cx-v-up > svg { width: 20px; height: 20px; color: var(--orange); flex: none; }
+.pg-modpacks .cx-mp-drop { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 48px 20px; border: 2px dashed var(--line); border-radius: var(--r-lg); background: var(--panel); cursor: pointer; transition: border-color .12s, background .12s; outline: none; }
+.pg-modpacks .cx-mp-drop:hover, .pg-modpacks .cx-mp-drop.on, .pg-modpacks .cx-mp-drop:focus-visible { border-color: rgba(255, 140, 26, .6); background: #1e1611; }
+.pg-modpacks .cx-mp-drop > svg { width: 34px; height: 34px; color: var(--orange); }
+.pg-modpacks .cx-mp-drop .meter { width: min(320px, 80%); margin-top: 8px; }
+.pg-modpacks .cx-mp-drop.busy { pointer-events: none; opacity: .8; }
+.pg-modpacks .cx-share { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .pg-modpacks .cx-share { grid-template-columns: 1fr; } }
+.pg-modpacks .cx-share-form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px 16px; }
+.pg-modpacks .cx-share-form .cx-span { grid-column: 1 / -1; }
+@media (max-width: 640px) { .pg-modpacks .cx-share-form { grid-template-columns: 1fr; } }
+.pg-modpacks .cx-share-stats { display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--sub); font-size: 13px; padding: 10px 0; border-top: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
+.pg-modpacks .cx-share-stats b { color: var(--fg-strong); font-size: 15px; }
+.pg-modpacks .cx-share-link { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: var(--r); background: var(--panel-2); border: 1px solid var(--line-soft); }
+.pg-modpacks .cx-howto { position: sticky; top: 0; }
+.pg-modpacks .cx-howto ol { margin-top: 4px; }
+.pg-modpacks .cx-dep a { color: var(--fg-strong); }
+.pg-modpacks .cx-gallery.sm { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+/* plan modal (rendered in a modal, outside the page element) */
+.cx-plan-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.cx-plan-steps li { display: flex; gap: 12px; align-items: flex-start; }
+.cx-plan-ic { width: 28px; height: 28px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line-soft); display: grid; place-items: center; flex: none; }
+.cx-plan-ic svg { width: 15px; height: 15px; color: var(--orange); }
+.cx-plan .cx-v-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 20px; padding: 12px 14px; border-radius: var(--r); background: var(--panel-2); border: 1px solid var(--line-soft); }
+.cx-plan .cx-check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.cx-plan .cx-check input { margin-top: 3px; }
+.modal .cx-check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; margin-top: 10px; }
+.modal .cx-check input { margin-top: 3px; }
+.pg-modpacks .cx-note-row .cx-check { align-items: center; color: var(--sub); }
+.pg-modpacks .cx-note-row .cx-check input { margin: 0; }
+.cx-plan .lead:focus { outline: none; }
+.pg-modpacks .cx-mp-none > .grow { flex: 1 1 300px; min-width: 0; }
+@media (max-width: 560px) { .pg-modpacks .cx-mp-none { padding: 16px; gap: 14px; } .pg-modpacks .cx-mp-none-ic { width: 44px; height: 44px; } }
