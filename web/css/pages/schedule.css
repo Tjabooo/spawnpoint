@@ -1,0 +1,99 @@
+/* Schedule page */
+.pg-schedule .layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .pg-schedule .layout { grid-template-columns: 1fr; } }
+
+.pg-schedule .t-icon, .sched-editor .t-icon { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex: none; border: 1px solid var(--line-soft); background: var(--panel-3); color: var(--sub); }
+.pg-schedule .t-icon svg, .sched-editor .t-icon svg { width: 18px; height: 18px; }
+.pg-schedule .t-icon.orange, .sched-editor .t-icon.orange { background: var(--orange-soft); color: var(--orange); border-color: rgba(255, 140, 26, .25); }
+.pg-schedule .t-icon.gold, .sched-editor .t-icon.gold { background: var(--gold-soft); color: var(--gold); border-color: rgba(245, 165, 36, .25); }
+.pg-schedule .t-icon.red, .sched-editor .t-icon.red { background: var(--red-soft); color: #ff8e91; border-color: rgba(229, 72, 77, .3); }
+.pg-schedule .t-icon.green, .sched-editor .t-icon.green { background: var(--green-soft); color: var(--green); border-color: rgba(127, 191, 90, .25); }
+.pg-schedule .t-icon.blue, .sched-editor .t-icon.blue { background: var(--blue-soft); color: var(--blue); border-color: rgba(106, 166, 216, .25); }
+.pg-schedule .t-icon.purple, .sched-editor .t-icon.purple { background: var(--purple-soft); color: var(--purple); border-color: rgba(180, 142, 224, .25); }
+
+/* onboarding */
+.pg-schedule .onboard { padding: 22px; }
+.pg-schedule .ob-head { display: flex; gap: 14px; align-items: center; margin-bottom: 16px; }
+.pg-schedule .ob-head p { margin: 2px 0 0; }
+.pg-schedule .ob-icon { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; color: var(--orange); background: linear-gradient(135deg, rgba(255, 77, 31, .2), rgba(245, 165, 36, .14)); border: 1px solid rgba(255, 140, 26, .3); flex: none; }
+.pg-schedule .ob-icon svg { width: 24px; height: 24px; }
+.pg-schedule .presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 700px) { .pg-schedule .presets { grid-template-columns: 1fr; } }
+.pg-schedule .preset { display: flex; gap: 12px; align-items: center; text-align: left; padding: 14px; border-radius: var(--r); border: 1px solid var(--line-soft); background: var(--panel-2); color: inherit; font: inherit; cursor: pointer; transition: border-color .12s, background .12s; }
+.pg-schedule .preset:hover { border-color: rgba(255, 140, 26, .45); background: var(--panel-3); }
+.pg-schedule .preset > svg { width: 18px; height: 18px; color: var(--dim); flex: none; }
+.pg-schedule .preset:hover > svg { color: var(--orange); }
+
+/* task list */
+.pg-schedule .task { display: flex; gap: 14px; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line-soft); }
+.pg-schedule .task:last-child { border-bottom: 0; }
+.pg-schedule .task.off > :not(.t-actions) { opacity: .55; }
+.pg-schedule .t-main { display: flex; flex-direction: column; gap: 3px; }
+.pg-schedule .t-title { gap: 8px; }
+.pg-schedule .t-title .title { color: var(--fg-strong); font-weight: 600; }
+.pg-schedule .t-when { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--fg); }
+.pg-schedule .t-when > svg { width: 13px; height: 13px; color: var(--orange); }
+.pg-schedule .cond { font-size: 11.5px; color: var(--sub); background: var(--panel-3); border: 1px solid var(--line-soft); border-radius: 999px; padding: 0 8px; line-height: 19px; }
+.pg-schedule .t-payload { font-size: 12.5px; color: var(--dim); max-width: 520px; }
+.pg-schedule .t-status { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; font-size: 12.5px; flex: none; min-width: 190px; text-align: right; }
+.pg-schedule .t-status .next b { color: var(--fg-strong); font-weight: 600; }
+.pg-schedule .last { display: inline-flex; align-items: center; gap: 5px; color: var(--sub); }
+.pg-schedule .last svg { width: 14px; height: 14px; }
+.pg-schedule .last.green svg { color: var(--green); } .pg-schedule .last.red { color: #ff8e91; } .pg-schedule .last.orange { color: var(--orange); }
+.pg-schedule .last.plain svg { color: var(--dim); }
+.pg-schedule .tiny-spin { width: 12px; height: 12px; border-width: 2px; }
+.pg-schedule .t-actions { flex: none; gap: 6px; }
+@media (max-width: 760px) {
+  .pg-schedule .task { flex-wrap: wrap; }
+  .pg-schedule .t-main { flex-basis: calc(100% - 60px); }
+  .pg-schedule .t-status { align-items: flex-start; text-align: left; min-width: 0; flex: 1; padding-left: 52px; }
+}
+
+/* runs */
+.pg-schedule .runs, .sched-runs { display: flex; flex-direction: column; }
+.pg-schedule .runs-card .runs { max-height: 640px; overflow: auto; }
+.pg-schedule .run, .sched-runs .run { display: flex; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line-soft); align-items: flex-start; }
+.pg-schedule .run:last-child, .sched-runs .run:last-child { border-bottom: 0; }
+.pg-schedule .run .msg, .sched-runs .run .msg { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 5.4em; overflow: hidden; }
+.pg-schedule .r-dot, .sched-runs .r-dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none; margin-top: 1px; background: var(--panel-3); color: var(--dim); }
+.pg-schedule .r-dot svg, .sched-runs .r-dot svg { width: 13px; height: 13px; }
+.pg-schedule .r-dot.green, .sched-runs .r-dot.green { background: var(--green-soft); color: var(--green); }
+.pg-schedule .r-dot.red, .sched-runs .r-dot.red { background: var(--red-soft); color: #ff8e91; }
+.pg-schedule .r-dot.orange, .sched-runs .r-dot.orange { background: var(--orange-soft); color: var(--orange); }
+.sched-runs .run { padding: 10px 0; }
+
+/* editor (modal, outside the page element) */
+.sched-editor { gap: 4px; }
+.sched-editor .section { padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+.sched-editor .section:last-of-type { border-bottom: 0; }
+.sched-editor > .section > .label-text { display: block; margin-bottom: 8px; }
+.sched-editor .type-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 640px) { .sched-editor .type-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sched-editor .type { display: flex; gap: 10px; align-items: center; text-align: left; padding: 10px; border-radius: var(--r); border: 1px solid var(--line-soft); background: var(--panel-2); color: inherit; font: inherit; cursor: pointer; }
+.sched-editor .type .t-icon { width: 32px; height: 32px; border-radius: 9px; }
+.sched-editor .type .t-icon svg { width: 16px; height: 16px; }
+.sched-editor .type:hover { border-color: #4a382b; }
+.sched-editor .type.on { border-color: rgba(255, 140, 26, .6); background: var(--orange-soft); }
+.sched-editor .type[disabled] { opacity: .35; cursor: default; }
+.sched-editor .input.time { width: 150px; }
+.sched-editor .input.every { width: 80px; text-align: right; }
+.sched-editor select.unit { width: 120px; }
+.sched-editor .days { gap: 6px; }
+.sched-editor .day { width: 46px; height: 34px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel-2); color: var(--sub); font: 600 12.5px var(--font); cursor: pointer; }
+.sched-editor .day.on { background: var(--orange-soft); color: var(--orange); border-color: rgba(255, 140, 26, .5); }
+.sched-editor .quick { font-size: 12px; color: var(--dim); margin-left: 6px; }
+.sched-editor button.link { background: none; border: 0; padding: 0; color: var(--orange); font: inherit; cursor: pointer; }
+.sched-editor button.link:hover { text-decoration: underline; }
+.sched-editor .preview { margin-top: 4px; padding: 10px 12px; border-radius: var(--r); background: var(--panel-2); border: 1px solid var(--line-soft); }
+.sched-editor .pv-head { display: flex; align-items: center; gap: 8px; color: var(--fg-strong); font-size: 13.5px; }
+.sched-editor .pv-head svg { width: 15px; height: 15px; color: var(--orange); }
+.sched-editor .pv-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.sched-editor .pv-list span { font-size: 12px; color: var(--sub); background: var(--panel-3); border-radius: 999px; padding: 2px 9px; }
+.sched-editor .pv-list span.first { color: var(--orange); background: var(--orange-soft); }
+.sched-editor .check { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; cursor: pointer; }
+.sched-editor .check input { margin-top: 3px; }
+.sched-editor .block { display: block; }
+.sched-editor details.more summary { cursor: pointer; font-size: 12.5px; font-weight: 550; color: var(--fg); }
+.sched-editor .seg { flex-wrap: wrap; }
+.sched-editor .field > .seg { align-self: flex-start; }
+@media (max-width: 760px) { .pg-schedule .task { align-items: flex-start; } }

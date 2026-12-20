@@ -102,11 +102,9 @@ export class SshHost extends BaseHost {
     const fw = { host: '127.0.0.1', port: localPort, child: null, closed: false, close: () => { fw.closed = true; fw.child?.kill(); this.forwards.delete(fw); } };
     const start = () => {
       if (fw.closed) return;
-      const child = spawn('ssh', [...this.base.filter((a) => !a.startsWith('Control')).reduce((acc, a, i, arr) => {
-        // drop "-o ControlX=..." pairs: forwards get their own connection so a master restart doesn't kill them
-        if (a === '-o' && arr[i + 1]?.startsWith('Control')) return acc;
-        acc.push(a); return acc;
-      }, []), '-N', '-o', 'ExitOnForwardFailure=yes', '-L', `127.0.0.1:${localPort}:${remoteHost}:${remotePort}`, this.target], { stdio: 'ignore' });
+      // forwards get their own connection (no ControlMaster) so a master restart doesn't kill them
+      const own = this.base.filter((a, i, arr) => !(a.startsWith('Control') || (a === '-o' && arr[i + 1]?.startsWith('Control'))));
+      const child = spawn('ssh', [...own, '-N', '-o', 'ExitOnForwardFailure=yes', '-L', `127.0.0.1:${localPort}:${remoteHost}:${remotePort}`, this.target], { stdio: 'ignore' });
       fw.child = child;
       child.on('exit', () => { if (!fw.closed) setTimeout(start, 3000).unref(); });
     };

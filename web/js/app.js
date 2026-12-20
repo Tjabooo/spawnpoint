@@ -1,11 +1,13 @@
 // App shell: sidebar, top bar (status + power), banners, router, command palette, login.
 import { api, srv, store } from './api.js';
+const PROFILE_COLORS = { orange: '#ff8c1a', gold: '#f5a524', red: '#e5484d', green: '#7fbf5a', blue: '#6aa6d8', purple: '#b48ee0', pink: '#e58ac0', teal: '#4fb8a8' };
 import { h, clear, icon, btn, iconBtn, menu, toast, confirm, modal, copy, duration, head, num, debounce } from './ui.js';
 
 // Navigation. Each page lives in /pages/<id>.js and exports default { mount(el, ctx) → cleanup? }.
 export const PAGES = [
   { group: 'Server' },
   { id: 'overview', label: 'Overview', icon: 'dashboard', keys: 'home dashboard status' },
+  { id: 'profiles', label: 'Profiles', icon: 'layers', keys: 'switch worlds setups friends instances' },
   { id: 'console', label: 'Console', icon: 'terminal', keys: 'commands log rcon' },
   { id: 'players', label: 'Players', icon: 'users', keys: 'online kick tp gamemode inventory' },
   { id: 'chat', label: 'Chat', icon: 'chat', keys: 'messages say broadcast' },
@@ -134,7 +136,7 @@ function renderShell() {
   const topbar = h('header.topbar',
     btn('', { icon: 'menu', kind: 'ghost menu-btn', title: 'Menu', onclick: () => root.querySelector('.app').classList.toggle('nav-open') }),
     state.titleEl, h('div.spacer'),
-    btn('Search', { icon: 'search', kind: 'ghost', onclick: palette, title: 'Search pages, players and actions (Ctrl K)' }),
+    Object.assign(btn('Search', { icon: 'search', kind: 'ghost', onclick: palette, title: 'Search pages, players and actions (Ctrl K)' }), { className: 'btn ghost search-btn' }),
     state.statusEl);
   clear(root, h('div.app', sidebar, h('div.main', topbar, state.bannerEl, state.contentEl)));
   state.page = null;
@@ -176,8 +178,10 @@ function stateInfo(st) {
 function renderSwitch(st) {
   const i = stateInfo(st);
   clear(state.switchEl, h(`span.dot${i.dot ? '.' + i.dot.split(' ').join('.') : ''}`),
-    h('div.meta', h('div.name.ellipsis', st.name), h('div.addr.ellipsis', st.address || st.hostLabel || '')),
-    state.servers.length > 1 ? icon('chevronDown') : null);
+    h('div.meta', h('div.name.ellipsis', st.name),
+      st.profile ? h('div.profile.ellipsis', h('i', { style: { background: PROFILE_COLORS[st.profile.color] || 'var(--orange)' } }), st.profile.name)
+        : h('div.addr.ellipsis', st.address || st.hostLabel || '')),
+    state.servers.length > 1 || st.profile ? icon('chevronDown') : null);
 }
 
 function renderStatus(st) {
@@ -187,7 +191,7 @@ function renderStatus(st) {
   const pill = h('div.status-pill', h(`span.dot${i.dot ? '.' + i.dot.split(' ').join('.') : ''}`), h('b', i.label));
   if (sv === 'active' && st.online) {
     pill.append(h('span.sep'), h('span', icon('users', ''), ' '), h('span.num', `${st.players?.length ?? 0}/${st.maxPlayers ?? '?'}`));
-    if (st.tps != null) pill.append(h('span.sep'), h('span.num', { 'data-tip': st.mspt != null ? `${num(st.mspt, 1)} ms per tick` : null }, `${num(st.tps, 1)} TPS`));
+    if (st.tps != null) pill.append(h('span.sep.opt'), h('span.num.opt', { 'data-tip': st.mspt != null ? `${num(st.mspt, 1)} ms per tick` : null }, `${num(st.tps, 1)} TPS`));
   }
   if (st.pendingRestart) pill.append(h('span.sep'), h('span.warn', { 'data-tip': 'Restart scheduled' }, st.pendingRestart.mode === 'empty' ? 'Restart when empty' : `Restart ${duration(st.pendingRestart.at - Date.now(), { short: true })}`));
   pill.querySelectorAll('svg').forEach((s) => { s.style.width = '14px'; s.style.height = '14px'; s.style.verticalAlign = '-2px'; });
@@ -235,9 +239,20 @@ function renderBanners(st) {
   clear(state.bannerEl, items);
 }
 
-function switchServer(anchor) {
-  if (state.servers.length < 2) { navigate(`/${state.sid}/overview`); return; }
-  menu(anchor, [{ label: 'Servers', group: true }, ...state.servers.map((s) => ({ label: s.name, icon: 'server', hint: s.id === state.sid ? 'current' : '', onclick: () => navigate(`/${s.id}/${state.page || 'overview'}`) }))]);
+async function switchServer(anchor) {
+  const st = store(state.sid).status || {};
+  const items = [];
+  if (state.servers.length > 1) items.push({ label: 'Servers', group: true }, ...state.servers.map((s) => ({ label: s.name, icon: 'server', hint: s.id === state.sid ? 'current' : '', onclick: () => navigate(`/${s.id}/${state.page || 'overview'}`) })));
+  if (st.profile) {
+    const pf = await srv(state.sid).get('/profiles').catch(() => null);
+    if (pf?.enabled) {
+      if (items.length) items.push('-');
+      items.push({ label: 'Profiles', group: true }, ...pf.profiles.map((p) => ({ label: p.name, icon: p.active ? 'check' : 'layers', hint: p.active ? 'live' : 'switch', onclick: () => navigate(p.active ? `/${state.sid}/profiles` : `/${state.sid}/profiles?switch=${encodeURIComponent(p.id)}`) })),
+        { label: 'Manage profiles…', icon: 'settings', onclick: () => navigate(`/${state.sid}/profiles`) });
+    }
+  }
+  if (!items.length) { navigate(`/${state.sid}/overview`); return; }
+  menu(anchor, items);
 }
 
 // ---------- command palette ----------

@@ -42,10 +42,13 @@ export class Rcon {
   // Responses over 4096 bytes arrive as several packets with the same id. Minecraft closes the connection on the
   // usual "empty RESPONSE_VALUE end marker" trick, so a packet shorter than the split size ends the reply, and a
   // full-size packet waits briefly for more.
-  async command(cmd) {
-    await this.connect();
-    const r = await this.#request(EXEC, cmd);
-    return r.body;
+  // Requests are sent one at a time: Minecraft's RCON reads one packet per socket read and drops the connection
+  // when several pipelined packets arrive together.
+  command(cmd) {
+    const run = async () => { await this.connect(); return (await this.#request(EXEC, cmd)).body; };
+    const p = (this.queue || Promise.resolve()).then(run, run);
+    this.queue = p.catch(() => {});
+    return p;
   }
 
   #request(type, body) {

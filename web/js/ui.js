@@ -12,7 +12,7 @@ export function h(sel, attrs, ...kids) {
   for (const [k, v] of Object.entries(attrs)) {
     if (v == null || v === false) continue;
     if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
-    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k === 'style' && typeof v === 'object') for (const [sk, sv] of Object.entries(v)) { if (sk.startsWith('--')) el.style.setProperty(sk, sv); else el.style[sk] = sv; }
     else if (k === 'dataset') Object.assign(el.dataset, v);
     else if (k === 'html') el.innerHTML = v;
     else if (k === 'class') el.className += (el.className ? ' ' : '') + v;
@@ -292,7 +292,12 @@ function renderHead(who) {
       const c = document.createElement('canvas'); c.width = 8; c.height = 8;
       const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
       g.drawImage(skin, 8, 8, 8, 8, 0, 0, 8, 8);
-      g.drawImage(skin, 40, 8, 8, 8, 0, 0, 8, 8);
+      // hat layer; legacy 64×32 skins often fill it with an opaque colour, which the game ignores too
+      const o = document.createElement('canvas'); o.width = 8; o.height = 8; const og = o.getContext('2d');
+      og.drawImage(skin, 40, 8, 8, 8, 0, 0, 8, 8);
+      const px = og.getImageData(0, 0, 8, 8).data; let opaque = true;
+      for (let i = 3; i < px.length; i += 4) if (px[i] < 255) { opaque = false; break; }
+      if (!(opaque && skin.height === 32)) g.drawImage(o, 0, 0);
       resolve(c.toDataURL());
     };
     skin.onerror = () => resolve(defaultHead());

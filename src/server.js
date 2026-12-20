@@ -42,7 +42,8 @@ export class McServer extends EventEmitter {
     this.tail.on('state', (ok) => { this.status.channels.log = ok; });
     this.tail.on('line', (l) => this.#watchLog(l));
     this.tail.start();
-    await this.#connectChannels();
+    // RCON/management tunnels connect in the background (an SSH forward can take a few seconds)
+    this.#connectChannels().catch((e) => this.#setError(`cannot connect RCON/management: ${e.message}`));
     this.#poll();
     this.pollTimer = setInterval(() => this.#poll(), 3000);
     this.tickTimer = setInterval(() => this.#tickQuery(), 10000);
@@ -75,6 +76,14 @@ export class McServer extends EventEmitter {
       this.mgmt.start();
     }
     this.status.channels.fifo = !!this.fifo;
+  }
+
+  // Re-read server.properties and rebuild RCON/management connections (e.g. after switching profiles).
+  async reconnect() {
+    await this.reloadProperties();
+    await this.#connectChannels();
+    this.status.version = null; this.lastCpu = null; this.heapPid = null; this.status.heapMaxMB = null;
+    this.#emitStatus();
   }
 
   async reloadProperties() {
@@ -272,6 +281,7 @@ export class McServer extends EventEmitter {
           if (pid) await this.#procStats(pid, hz); else { this.status.cpu = null; this.status.rssMB = null; }
           if (prev !== kv.ActiveState) {
             this.emit('service', { from: prev, to: kv.ActiveState });
+            if (kv.ActiveState !== 'active') this.status.readyAt = null;
             if (kv.ActiveState === 'active') this.mgmt?.kick();
           }
         }
@@ -354,7 +364,7 @@ export class McServer extends EventEmitter {
   #watchLog(l) {
     if (/Server empty for \d+ seconds, pausing/.test(l.msg)) { this.status.paused = true; this.#emitStatus(); }
     else if (/ joined the game$/.test(l.msg)) { this.status.paused = false; }
-    if (/^Done \([\d.]+s\)! For help/.test(l.msg)) { this.mgmt?.kick(); this.#poll(); }
+    if (/^Done \([\d.]+s\)! For help/.test(l.msg)) { if (this.running) this.status.readyAt = Date.now(); this.mgmt?.kick(); this.#poll(); }
   }
 }
 
