@@ -7,6 +7,9 @@ import { q } from '../host.js';
 
 const META = '.spawnpoint-profile.json';
 const COLORS = ['orange', 'gold', 'red', 'green', 'blue', 'purple', 'pink', 'teal'];
+// Module state in the db that describes the server folder, not the server: stashed per profile on every switch so
+// e.g. the Modpacks page doesn't show (or undo) the other profile's pack.
+const PER_PROFILE_KV = ['modpacks:installed', 'modpacks:export', 'versions:history', 'activity:backfilled'];
 const slug = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').slice(0, 40) || 'profile';
 
 export default function profiles(ctx) {
@@ -136,6 +139,9 @@ export default function profiles(ctx) {
       const rel = path.posix.relative(L.parent, target);
       await s.host.sh(`cd ${q(L.parent)} && [ -d ${q(L.dir)} ] && [ ! -L ${q(L.dir)} ] && [ ! -e ${q(target)} ] && mv -T ${q(L.dir)} ${q(target)} && ln -s ${q(rel)} ${q(L.dir)}`);
       await writeMeta(s, target, { name, description: String(body.description || ''), color: COLORS.includes(body.color) ? body.color : 'orange', createdAt: Date.now(), lastActiveAt: Date.now(), mcVersion: s.status.version || null });
+      s.profileId = id; s.backupDir = path.posix.join(s.baseBackupDir ?? s.backupDir, id);
+      // existing activity history belongs to this first profile (activity is keyed "<server>#<profile>")
+      try { db.prepare('UPDATE activity_events SET server = ? WHERE server = ?').run(`${s.id}#${id}`, s.id); } catch { /* activity module absent */ }
       // existing backups belong to this first profile
       s.baseBackupDir ??= s.backupDir;
       const bdir = path.posix.join(s.baseBackupDir, id);
@@ -257,7 +263,7 @@ export default function profiles(ctx) {
       p.timer = setInterval(() => {
         const left = Math.round((at - Date.now()) / 1000);
         if (left <= 0) { clearInterval(p.timer); pending.delete(s.id); doSwitch(s, id, { start }).catch(() => {}); return; }
-        if ((marks.has(left) || !said.size) && !said.has(left)) { said.add(left); s.say(`Server switching to "${target}" in ${left} second${left === 1 ? '' : 's'}.`).catch(() => {}); }
+        if ((marks.has(left) || !said.size) && !said.has(left)) { const first = !said.size; said.add(left); s.say(`Server switching to "${target}" in ${left} second${left === 1 ? '' : 's'}.`, { quiet: !first }).catch(() => {}); }
       }, 250);
       pending.set(s.id, p); await list(s, { fresh: true });
       return { ok: true, scheduled: 'countdown', at };
@@ -295,6 +301,12 @@ export default function profiles(ctx) {
         const tmp = path.posix.join(L.parent, '.spawnpoint-swap');
         await s.host.sh(`[ -L ${q(L.dir)} ] && ln -sfn ${q(rel)} ${q(tmp)} && mv -Tf ${q(tmp)} ${q(L.dir)}`);
         await writeMeta(s, toFolder, { lastActiveAt: Date.now() });
+        s.profileId = id; s.backupDir = path.posix.join(s.baseBackupDir, id);
+        const move = (fromKey, toKey) => {
+          const v = db.getKv(s.id, fromKey, undefined);
+          if (v === undefined) db.prepare('DELETE FROM kv WHERE server = ? AND key = ?').run(s.id, toKey); else db.setKv(s.id, toKey, v);
+        };
+        for (const k of PER_PROFILE_KV) { if (from) move(k, `${k}@${from}`); move(`${k}@${id}`, k); }
         await s.reconnect();
         s.emit('profile', { from, to: id });
         ctx.services.activity?.add?.(s, { kind: 'profile', text: `Switched to profile ${toName}`, data: { from, to: id } });

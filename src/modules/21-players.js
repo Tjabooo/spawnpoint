@@ -175,6 +175,7 @@ export default function players(ctx) {
 
   // Live snapshot of every online player (cards on the Players page). Cached 2 s so several tabs don't multiply queries.
   const liveCache = new Map();
+  for (const s of ctx.servers.values()) s.on('profile', () => { listCache.delete(s.id); liveCache.delete(s.id); }); // another player folder now
   app.get('/api/servers/:sid/players/online', async ({ params }) => {
     const server = ctx.server(params);
     const c = liveCache.get(server.id);

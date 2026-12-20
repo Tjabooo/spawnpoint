@@ -81,7 +81,7 @@ export const KIND = {
   op: { icon: 'crown', color: 'purple', label: 'Op' }, deop: { icon: 'crown', color: 'dim', label: 'De-op' }, whitelist: { icon: 'shieldCheck', color: 'blue', label: 'Whitelist' },
   ipban: { icon: 'ban', color: 'red', label: 'IP ban' }, denied: { icon: 'lock', color: 'gold', label: 'Refused' },
   start: { icon: 'play', color: 'green', label: 'Started' }, stop: { icon: 'stop', color: 'dim', label: 'Stopped' }, crash: { icon: 'alert', color: 'red', label: 'Crash' },
-  lag: { icon: 'hourglass', color: 'gold', label: 'Lag' },
+  lag: { icon: 'hourglass', color: 'gold', label: 'Lag' }, profile: { icon: 'layers', color: 'blue', label: 'Profile' },
 };
 // Filter groups for chips
 export const GROUPS = [
@@ -90,7 +90,7 @@ export const GROUPS = [
   { id: 'death', label: 'Deaths', icon: 'skull', kinds: ['death'] },
   { id: 'advancement', label: 'Advancements', icon: 'trophy', kinds: ['advancement'] },
   { id: 'moderation', label: 'Moderation', icon: 'shield', kinds: ['kick', 'ban', 'pardon', 'op', 'deop', 'whitelist', 'ipban'] },
-  { id: 'server', label: 'Server', icon: 'server', kinds: ['start', 'stop', 'crash', 'lag'] },
+  { id: 'server', label: 'Server', icon: 'server', kinds: ['start', 'stop', 'crash', 'lag', 'profile'] },
 ];
 
 // name → link that opens the player's drawer on the Players page
@@ -129,6 +129,7 @@ export function eventText(ev, sid) {
     case 'stop': return [d.unclean ? 'Server stopped without saying goodbye (killed or lost)' : 'Server stopped'];
     case 'crash': return ['Server crashed', d.report ? h('span.dim', ` · ${d.report}`) : null];
     case 'lag': return ['Server fell behind', d.count > 1 ? ` ${d.count} times` : '', h('span.dim', ` · worst ${num((d.ms || 0) / 1000, 1)} s (${num(d.ticks || 0)} ticks skipped)`), d.last && d.last - ev.ts > 60e3 ? h('span.dim', ` over ${duration(d.last - ev.ts, { short: true })}`) : null];
+    case 'profile': return [ev.text || 'Switched profiles'];
     default: return [p, ` ${ev.kind}`, q(ev.text)];
   }
 }

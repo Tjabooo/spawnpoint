@@ -249,7 +249,14 @@ export default {
     input.addEventListener('keydown', (e) => {
       if (mItems.length && !mentionBox.classList.contains('hidden')) {
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mIdx = (mIdx + (e.key === 'ArrowDown' ? 1 : -1) + mItems.length) % mItems.length; updateMentions(); return; }
-        if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pick(mItems[mIdx]); return; }
+        if (e.key === 'Enter' || e.key === 'Tab') {
+          // name already typed in full: Enter sends instead of just completing it
+          const typed = (input.value.slice(0, input.selectionStart ?? input.value.length).match(/@(\w{0,16})$/) || [])[1] || '';
+          const full = typed.toLowerCase() === mItems[mIdx].toLowerCase();
+          e.preventDefault(); pick(mItems[mIdx]);
+          if (!(full && e.key === 'Enter')) return;
+          send(); return;
+        }
         if (e.key === 'Escape') { hideMentions(); return; }
       }
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }

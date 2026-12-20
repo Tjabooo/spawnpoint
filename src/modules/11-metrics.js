@@ -106,6 +106,7 @@ export default function metrics(ctx) {
       s.emit('push', { type: 'metrics-spike', data: { ts: row.t, kind: 'log', ms: row.ms, ticks: row.ticks, players: s.status.players.length } });
     });
     s.on('service', (e) => { if (e.to === 'active') setTimeout(() => sampleDisk(s), 15000).unref(); });
+    s.on('profile', () => { census.delete(s.id); sampleDisk(s); }); // another world now
   }
   const sampleTimer = setInterval(() => { for (const s of servers.values()) try { sample(s); } catch (e) { console.error('metrics sample:', e.message); } }, SAMPLE_MS);
   const diskAll = () => { for (const s of servers.values()) sampleDisk(s); };

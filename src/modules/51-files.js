@@ -20,6 +20,8 @@ export default function files(ctx) {
     if (!realDirs.has(s.id) || realDirs.get(s.id).dir !== s.dir) realDirs.set(s.id, { dir: s.dir, real: (await s.host.sh(`realpath -- ${q(s.dir)}`)).trim() });
     return realDirs.get(s.id).real;
   };
+  // a profile switch points the server folder (a symlink) somewhere else
+  for (const s of ctx.servers.values()) s.on('profile', () => realDirs.delete(s.id));
 
   // Resolve relative paths to absolute ones, refusing anything whose real location (symlinks followed) is outside.
   // noFollow: the operation acts on the entry itself (delete, rename, move, copy), so a symlink is checked by where it

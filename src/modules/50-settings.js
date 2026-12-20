@@ -37,6 +37,8 @@ export default function settings(ctx) {
     // what the running server loaded at its start: a change back to that value needs no restart
     s.on('service', ({ to }) => { if (to === 'active') { savePending(s, {}); db.setKv(s.id, 'settings:boot', s.props); } });
     if (!db.getKv(s.id, 'settings:boot')) db.setKv(s.id, 'settings:boot', s.props);
+    // edits waiting for a restart belong to the old profile's server.properties, never re-apply them to the new one
+    s.on('profile', () => { clearTimeout(timers.get(s.id)); savePending(s, {}); s.needsRestart('props', null); });
     setInterval(() => { if (s.running && Object.keys(getPending(s)).length) reapply(s); }, 30000).unref();
   }
 

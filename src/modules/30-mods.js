@@ -141,6 +141,7 @@ export default function mods(ctx) {
     return list.sort((a, b) => b.removedAt - a.removedAt);
   }
   const invalidate = (server) => { listCache.delete(server.id); updCache.delete(server.id); };
+  for (const s of ctx.servers.values()) s.on('profile', () => invalidate(s)); // another mods folder now
 
   // ---------- updates ----------
   async function updates(server, { fresh = false } = {}) {

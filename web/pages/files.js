@@ -432,8 +432,11 @@ export default {
         return !err;
       }
       validate();
+      let saving = false;
       async function save(force = false) {
         if (!validate()) { toast.error('Fix the JSON error first', { sub: errBar.textContent }); return; }
+        if (saving) return; // Ctrl+S twice / Save while saving: one write at a time
+        saving = true;
         const content = ed.value();
         try {
           const r = await api.put('/files/write', { path, content, mtime: st.file.mtime, force, backup: localStorage.getItem('sp.files.bak') === '1' });
@@ -442,11 +445,12 @@ export default {
           toast.ok(`${P.base(path)} saved`, { sub: path === 'server.properties' ? 'Settings that need a restart apply after the next one' : /\.(json|toml|properties|ya?ml|cfg)$/.test(path) && ctx.status?.service?.state === 'active' ? 'Most config files are only read at startup: restart to apply' : undefined, timeout: 3000 });
         } catch (e) {
           if (e.status === 409 && /changed on disk/.test(e.message)) {
+            saving = false;
             if (await confirm({ title: 'The file changed on disk', message: 'Something else (the server or a mod) changed this file since you opened it. Overwrite it with your version?', confirm: 'Overwrite', danger: true })) return save(true);
             return;
           }
           toast.error("Couldn't save", { sub: e.message });
-        }
+        } finally { saving = false; }
       }
       st.saveFile = save;
     }

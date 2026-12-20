@@ -278,7 +278,8 @@ export function mcText(text, cls = 'mc') {
 const headCache = new Map();
 export function head(who, size = '') {
   const img = h(`img.head${size ? '.' + size : ''}`, { alt: '', loading: 'lazy', draggable: false });
-  if (!who) { img.src = defaultHead(); return img; }
+  // names that can't be accounts ("Anonymous Player" in server-list samples) get the default head, no lookup
+  if (!who || !/^([A-Za-z0-9_.]{1,16}|[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12})$/i.test(String(who))) { img.src = defaultHead(); return img; }
   const key = String(who).toLowerCase();
   if (!headCache.has(key)) headCache.set(key, renderHead(who));
   headCache.get(key).then((src) => { img.src = src; });

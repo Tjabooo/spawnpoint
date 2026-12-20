@@ -159,7 +159,7 @@ export default {
       join: ['logIn', 'green', 'joined'], leave: ['logOut', 'dim', 'left'], chat: ['chat', 'fg', ''], say: ['send', 'blue', ''], whisper: ['mail', 'dim', ''],
       death: ['skull', 'red', ''], advancement: ['trophy', 'gold', ''], kick: ['userX', 'red', ''], ban: ['ban', 'red', ''], pardon: ['userPlus', 'green', ''],
       op: ['crown', 'purple', ''], deop: ['crown', 'dim', ''], whitelist: ['shield', 'blue', ''], ipban: ['ban', 'red', ''], denied: ['lock', 'gold', ''],
-      start: ['play', 'green', ''], stop: ['stop', 'dim', ''], crash: ['alert', 'red', ''], lag: ['zap', 'gold', ''],
+      start: ['play', 'green', ''], stop: ['stop', 'dim', ''], crash: ['alert', 'red', ''], lag: ['zap', 'gold', ''], profile: ['layers', 'blue', ''],
     };
     function renderActivity() {
       const head2 = h('div.card-head', icon('history'), h('div', h('h2', 'Recent activity'), h('div.sub', 'Joins, chat, deaths and more')),
@@ -180,10 +180,11 @@ export default {
     function eventText(e) {
       const t = e.text || '';
       if (e.kind === 'start' && !t) return `Server started${e.data?.boot ? ` in ${num(e.data.boot, 1)} s` : ''}`;
-      if (e.kind === 'say' && e.data?.from) return [h('b', `[${e.data.from}]`), ' ', t];
+      if (e.kind === 'say' && e.data?.from) return [h('b', `[${e.data.from === 'system' ? 'Server' : e.data.from}]`), ' ', t];
       if (e.player && t.startsWith(e.player)) return [h('b', e.player), t.slice(e.player.length)];
       if (t && t !== e.kind) return t;
       if (e.kind === 'lag') return `Lag spike${e.data?.ms ? `: ${num(e.data.ms)} ms behind` : ''}`;
+      if (e.kind === 'whitelist' && e.player && e.data?.action === 'remove') return [h('b', e.player), ' was removed from the whitelist'];
       const verb = { join: 'joined the game', leave: 'left the game', kick: 'was kicked', ban: 'was banned', pardon: 'was unbanned', op: 'became an operator', deop: 'is no longer an operator', whitelist: 'was whitelisted', denied: 'was refused entry', death: 'died', advancement: 'made an advancement' }[e.kind];
       if (e.player && verb) return [h('b', e.player), ` ${verb}`];
       return { start: 'Server started', stop: 'Server stopped', crash: 'Server crashed' }[e.kind] || `${e.player || ''} ${e.kind}`.trim();

@@ -273,6 +273,8 @@ input[type="checkbox"] { accent-color: var(--orange); }
 /* empty / loading / callouts */
 .empty { text-align: center; padding: 42px 20px; color: var(--sub); display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .empty svg { width: 34px; height: 34px; color: var(--dim); margin-bottom: 4px; }
+.empty .btn svg, .callout .btn svg { width: 16px; height: 16px; margin: 0; color: inherit; } .empty .btn.sm svg, .callout .btn.sm svg { width: 14px; height: 14px; }
+.empty > .row { flex-wrap: wrap; justify-content: center; }
 .empty h3 { font-size: 15px; } .empty p { margin: 0; max-width: 420px; color: var(--dim); font-size: 13px; }
 .skeleton { background: linear-gradient(90deg, var(--panel-2) 0%, var(--panel-3) 50%, var(--panel-2) 100%); background-size: 200% 100%; animation: shimmer 1.3s linear infinite; border-radius: 6px; min-height: 14px; }
 .spinner { width: 18px; height: 18px; border: 2px solid var(--line); border-top-color: var(--orange); border-radius: 50%; animation: spin .7s linear infinite; display: inline-block; flex: none; }

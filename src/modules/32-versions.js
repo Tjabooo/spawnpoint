@@ -15,6 +15,7 @@ export default function versions(ctx) {
   const curCache = new Map(); // server id → { at, value }
   const javaCache = new Map();
   const jobs = new Map(); // server id → Job (latest)
+  for (const s of ctx.servers.values()) s.on('profile', () => curCache.delete(s.id)); // profiles can run other versions
 
   // ---------- detection ----------
   async function startJar(server) {

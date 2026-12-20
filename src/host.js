@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+let tmpSeq = 0; // writeFile temp-name counter
 
 export const q = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 
@@ -63,7 +64,7 @@ class BaseHost {
 
   // Atomic write: temp file in the same directory, then rename. data: string | Buffer | Readable
   async writeFile(p, data, { mode } = {}) {
-    const tmp = `${p}.spawnpoint-tmp-${process.pid}-${Date.now()}`;
+    const tmp = `${p}.spawnpoint-tmp-${process.pid}-${Date.now()}-${++tmpSeq}`; // unique even for two writes in the same ms
     const chmod = mode ? ` && chmod ${mode.toString(8)} ${q(tmp)}` : '';
     // keep the original file mode when replacing
     const keep = ` && { [ -e ${q(p)} ] && chmod --reference=${q(p)} ${q(tmp)} 2>/dev/null; true; }`;

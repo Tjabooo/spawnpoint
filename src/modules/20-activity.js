@@ -8,9 +8,12 @@ import { HttpError } from '../http.js';
 import { q } from '../host.js';
 import { parseMessage, parseLogText, at, isPlayerName } from '../mclog.js';
 
-const KINDS = ['join', 'leave', 'chat', 'say', 'whisper', 'death', 'advancement', 'kick', 'ban', 'pardon', 'op', 'deop', 'whitelist', 'ipban', 'denied', 'start', 'stop', 'crash', 'lag'];
+const KINDS = ['join', 'leave', 'chat', 'say', 'whisper', 'death', 'advancement', 'kick', 'ban', 'pardon', 'op', 'deop', 'whitelist', 'ipban', 'denied', 'start', 'stop', 'crash', 'lag', 'profile'];
 const DAY = 86400e3;
 const LAG_MERGE_MS = 10 * 60e3;
+
+// Activity is kept per profile: the key is "<server id>#<profile id>" while profiles are on.
+export const sk = (s) => (s.profileId ? `${s.id}#${s.profileId}` : s.id);
 
 export default function activity(ctx) {
   const { app, db, servers, services } = ctx;
@@ -31,12 +34,12 @@ export default function activity(ctx) {
   const row = (r) => r && ({ id: r.id, ts: r.ts, kind: r.kind, player: r.player, text: r.text, data: r.data ? JSON.parse(r.data) : null });
   const knownNames = new Map(); // server id → Set of lowercase names
   const known = (server) => {
-    if (!knownNames.has(server.id)) {
-      const set = new Set(db.prepare("SELECT DISTINCT player FROM activity_events WHERE server = ? AND kind = 'join'").all(server.id).map((r) => r.player));
-      knownNames.set(server.id, set);
+    if (!knownNames.has(sk(server))) {
+      const set = new Set(db.prepare("SELECT DISTINCT player FROM activity_events WHERE server = ? AND kind = 'join'").all(sk(server)).map((r) => r.player));
+      knownNames.set(sk(server), set);
       server.readJson('usercache.json', []).then((uc) => { for (const u of uc) if (u?.name) set.add(u.name); }).catch(() => {});
     }
-    const set = knownNames.get(server.id);
+    const set = knownNames.get(sk(server));
     for (const p of server.status.players || []) set.add(p.name);
     return (name) => set.has(name);
   };
@@ -49,10 +52,10 @@ export default function activity(ctx) {
   function insert(server, ev, { key, window, live = true } = {}) {
     const s = S(server);
     const ts = ev.ts || Date.now();
-    if (key && db.prepare('SELECT 1 FROM activity_events WHERE server = ? AND key = ? AND ts BETWEEN ? AND ? LIMIT 1').get(server.id, key, ts - 26 * 3600e3, ts + 26 * 3600e3)) return null;
+    if (key && db.prepare('SELECT 1 FROM activity_events WHERE server = ? AND key = ? AND ts BETWEEN ? AND ? LIMIT 1').get(sk(server), key, ts - 26 * 3600e3, ts + 26 * 3600e3)) return null;
     if (window) {
       const dup = db.prepare(`SELECT * FROM activity_events WHERE server = ? AND kind = ? AND COALESCE(player, '') = ? AND ts BETWEEN ? AND ? ORDER BY ts DESC LIMIT 1`)
-        .get(server.id, ev.kind, ev.player || '', ts - window, ts + window);
+        .get(sk(server), ev.kind, ev.player || '', ts - window, ts + window);
       if (dup && (ev.kind !== 'ipban' || JSON.parse(dup.data || '{}').ip === ev.data?.ip)) {
         const merged = { ...(dup.data ? JSON.parse(dup.data) : {}), ...(ev.data || {}) };
         db.prepare('UPDATE activity_events SET data = ?, text = COALESCE(text, ?) WHERE id = ?').run(JSON.stringify(merged), ev.text ?? null, dup.id);
@@ -72,10 +75,10 @@ export default function activity(ctx) {
     }
     const data = ev.data && Object.keys(ev.data).length ? ev.data : null;
     const r = db.prepare('INSERT INTO activity_events (server, ts, kind, player, text, data, key) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(server.id, ts, ev.kind, ev.player || null, ev.text ?? null, data ? JSON.stringify(data) : null, key || null);
+      .run(sk(server), ts, ev.kind, ev.player || null, ev.text ?? null, data ? JSON.stringify(data) : null, key || null);
     const out = { id: Number(r.lastInsertRowid), ts, kind: ev.kind, player: ev.player || null, text: ev.text ?? null, data };
     if (ev.kind === 'lag') s.lastLag = { id: out.id, ts, last: ts, data: { count: 1, ...(data || {}) } };
-    if (ev.kind === 'join' && ev.player) knownNames.get(server.id)?.add(ev.player);
+    if (ev.kind === 'join' && ev.player) knownNames.get(sk(server))?.add(ev.player);
     if (live) { server.emit('push', { type: 'activity', data: out }); notify(server, out); }
     return out;
   }
@@ -189,12 +192,12 @@ export default function activity(ctx) {
   function onService(server, { from, to }) {
     if (to === 'failed') {
       setTimeout(() => {
-        const recent = db.prepare("SELECT 1 FROM activity_events WHERE server = ? AND kind = 'crash' AND ts > ?").get(server.id, Date.now() - 120e3);
+        const recent = db.prepare("SELECT 1 FROM activity_events WHERE server = ? AND kind = 'crash' AND ts > ?").get(sk(server), Date.now() - 120e3);
         if (!recent) insert(server, { kind: 'crash', data: { service: 'failed' } });
       }, 3000);
     } else if (from === 'active' && (to === 'inactive' || to === 'deactivating')) {
       setTimeout(() => {
-        const recent = db.prepare("SELECT 1 FROM activity_events WHERE server = ? AND kind IN ('stop','crash') AND ts > ?").get(server.id, Date.now() - 120e3);
+        const recent = db.prepare("SELECT 1 FROM activity_events WHERE server = ? AND kind IN ('stop','crash') AND ts > ?").get(sk(server), Date.now() - 120e3);
         if (!recent && server.status.service.state !== 'active') insert(server, { kind: 'stop', data: { unclean: true } });
       }, 8000);
     } else if (to === 'active') {
@@ -226,8 +229,8 @@ export default function activity(ctx) {
   // ---------- sessions & playtime ----------
   function sessions(server, player = null) {
     const rows = player
-      ? db.prepare("SELECT ts, kind, player FROM activity_events WHERE server = ? AND ((kind IN ('join','leave') AND player = ? COLLATE NOCASE) OR kind IN ('start','stop','crash')) ORDER BY ts, id").all(server.id, player)
-      : db.prepare("SELECT ts, kind, player FROM activity_events WHERE server = ? AND kind IN ('join','leave','start','stop','crash') ORDER BY ts, id").all(server.id);
+      ? db.prepare("SELECT ts, kind, player FROM activity_events WHERE server = ? AND ((kind IN ('join','leave') AND player = ? COLLATE NOCASE) OR kind IN ('start','stop','crash')) ORDER BY ts, id").all(sk(server), player)
+      : db.prepare("SELECT ts, kind, player FROM activity_events WHERE server = ? AND kind IN ('join','leave','start','stop','crash') ORDER BY ts, id").all(sk(server));
     const open = new Map(); const out = [];
     const online = new Set((server.status.players || []).map((p) => p.name.toLowerCase()));
     for (const r of rows) {
@@ -260,7 +263,7 @@ export default function activity(ctx) {
     return by;
   }
   function lastIp(server, player) {
-    const r = db.prepare("SELECT data FROM activity_events WHERE server = ? AND kind = 'join' AND player = ? COLLATE NOCASE AND data LIKE '%\"ip\"%' ORDER BY ts DESC LIMIT 1").get(server.id, player);
+    const r = db.prepare("SELECT data FROM activity_events WHERE server = ? AND kind = 'join' AND player = ? COLLATE NOCASE AND data LIKE '%\"ip\"%' ORDER BY ts DESC LIMIT 1").get(sk(server), player);
     return r ? JSON.parse(r.data).ip : null;
   }
 
@@ -270,6 +273,7 @@ export default function activity(ctx) {
     server.on('log', (l) => { try { onLog(server, l); } catch (e) { console.error(`[${server.id}] activity:`, e.message); } });
     server.on('notification', (n) => { try { onNotification(server, n); } catch (e) { console.error(`[${server.id}] activity:`, e.message); } });
     server.on('service', (x) => onService(server, x));
+    server.on('broadcast', (b) => { try { insert(server, { kind: 'say', player: null, text: String(b?.text || ''), data: { from: 'Server', via: 'dashboard' } }); } catch (e) { console.error(`[${server.id}] activity:`, e.message); } });
     if (server.dir) backfill(server).catch((e) => console.error(`[${server.id}] activity backfill:`, e.message));
     else S(server).ready = true;
   }
@@ -279,14 +283,14 @@ export default function activity(ctx) {
     add(server, ev) { if (!ev?.kind) return null; return insert(server, ev, { window: ['op', 'deop', 'ban', 'pardon', 'whitelist', 'ipban', 'kick'].includes(ev.kind) ? 20e3 : 0 }); },
     sessions, playtime, lastIp,
     // newest events for a player (player drawer history)
-    recent(server, player, limit = 50) { return db.prepare('SELECT * FROM activity_events WHERE server = ? AND player = ? COLLATE NOCASE ORDER BY ts DESC, id DESC LIMIT ?').all(server.id, player, limit).map(row); },
-    count(server, kind, player) { return db.prepare('SELECT COUNT(*) AS n FROM activity_events WHERE server = ? AND kind = ? AND player = ? COLLATE NOCASE').get(server.id, kind, player).n; },
+    recent(server, player, limit = 50) { return db.prepare('SELECT * FROM activity_events WHERE server = ? AND player = ? COLLATE NOCASE ORDER BY ts DESC, id DESC LIMIT ?').all(sk(server), player, limit).map(row); },
+    count(server, kind, player) { return db.prepare('SELECT COUNT(*) AS n FROM activity_events WHERE server = ? AND kind = ? AND player = ? COLLATE NOCASE').get(sk(server), kind, player).n; },
   };
 
   // ---------- HTTP ----------
   app.get('/api/servers/:sid/activity', ({ params, query }) => {
     const server = ctx.server(params);
-    const where = ['server = ?']; const args = [server.id];
+    const where = ['server = ?']; const args = [sk(server)];
     const kinds = String(query.kind || '').split(',').map((k) => k.trim()).filter((k) => KINDS.includes(k));
     if (kinds.length) { where.push(`kind IN (${kinds.map(() => '?').join(',')})`); args.push(...kinds); }
     if (query.player) { where.push('player = ? COLLATE NOCASE'); args.push(String(query.player)); }
@@ -304,10 +308,10 @@ export default function activity(ctx) {
 
   app.get('/api/servers/:sid/activity/summary', ({ params }) => {
     const server = ctx.server(params);
-    const counts = Object.fromEntries(db.prepare('SELECT kind, COUNT(*) AS n FROM activity_events WHERE server = ? GROUP BY kind').all(server.id).map((r) => [r.kind, r.n]));
-    const players = db.prepare('SELECT player, COUNT(*) AS n, MAX(ts) AS last FROM activity_events WHERE server = ? AND player IS NOT NULL GROUP BY player COLLATE NOCASE ORDER BY last DESC').all(server.id)
+    const counts = Object.fromEntries(db.prepare('SELECT kind, COUNT(*) AS n FROM activity_events WHERE server = ? GROUP BY kind').all(sk(server)).map((r) => [r.kind, r.n]));
+    const players = db.prepare('SELECT player, COUNT(*) AS n, MAX(ts) AS last FROM activity_events WHERE server = ? AND player IS NOT NULL GROUP BY player COLLATE NOCASE ORDER BY last DESC').all(sk(server))
       .filter((r) => isPlayerName(r.player)).map((r) => ({ name: r.player, events: r.n, last: r.last }));
-    const range = db.prepare('SELECT MIN(ts) AS first, MAX(ts) AS last, COUNT(*) AS n FROM activity_events WHERE server = ?').get(server.id);
+    const range = db.prepare('SELECT MIN(ts) AS first, MAX(ts) AS last, COUNT(*) AS n FROM activity_events WHERE server = ?').get(sk(server));
     return { counts, players, first: range.first, last: range.last, total: range.n, ready: S(server).ready };
   });
 

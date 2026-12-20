@@ -124,6 +124,7 @@ export default function world(ctx) {
   const sizeCache = new Map(); // sid → { at, data }
   const weatherSeen = new Map(); // sid → { state, at } from commands/log since the last save
   const mapForwards = new Map(); // `${sid}:${port}` → forward
+  for (const s of ctx.servers.values()) s.on('profile', () => { sizeCache.delete(s.id); weatherSeen.delete(s.id); }); // another world now
 
   for (const s of ctx.servers.values()) {
     s.on('log', (l) => {

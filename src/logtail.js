@@ -17,10 +17,10 @@ export class LogTail extends EventEmitter {
     this.lines = []; this.seq = 0; this.stopped = false; this.lastLevel = 'INFO';
   }
 
-  start() {
+  start(backlogLines = 400) {
     if (this.stopped) return;
     // -n: backlog on (re)connect; we drop exact duplicates of what we already hold so reconnects don't double lines.
-    const child = this.host.stream(`exec tail -n 400 -F ${q(this.file)} 2>/dev/null`);
+    const child = this.host.stream(`exec tail -n ${backlogLines} -F ${q(this.file)} 2>/dev/null`);
     this.child = child;
     let buf = '';
     const backlog = new Set(this.lines.slice(-400).map((l) => l.raw));
@@ -51,6 +51,15 @@ export class LogTail extends EventEmitter {
     this.lines.push(line);
     if (this.lines.length > this.keep) this.lines.splice(0, this.lines.length - this.keep);
     this.emit('line', line);
+  }
+
+  // Follow the path again from scratch, e.g. after a profile switch re-pointed the server folder symlink: a running
+  // tail -F keeps watching the old folder. No backlog: the other folder's old log isn't news.
+  restart() {
+    if (this.stopped) return;
+    const c = this.child; this.child = null;
+    if (c) { c.removeAllListeners('exit'); c.kill(); }
+    this.start(0);
   }
 
   since(seq = 0, limit = 1000) { return this.lines.filter((l) => l.seq > seq).slice(-limit); }

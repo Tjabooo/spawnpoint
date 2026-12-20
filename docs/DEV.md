@@ -68,7 +68,10 @@ dev/shot.mjs             headless Chromium screenshot + scripted clicks/evals (C
   `server.snapshot()` (status object the UI gets), `server.tail.lines` (recent parsed log lines).
 - Events: `server.on('log', line)` (parsed latest.log line: `{ seq, at, raw, time, thread, level, msg, cont }`),
   `'console'`, `'notification'` (`{ method: 'players/joined', params }` from the management API),
-  `'status'`, `'service'` (`{ from, to }` systemd state change), `'tick'`.
+  `'status'`, `'service'` (`{ from, to }` systemd state change), `'tick'`, `'broadcast'` (`{ text }` sent by `server.say` through the management API, which never reaches the log).
+  `'profile'` (`{ from, to }`): Profiles swapped the server folder (a symlink) to another setup. **Clear every
+  per-server cache** that describes the folder's contents (mod list, world size, realpath, players…) on it; db state that
+  belongs to the folder goes in `PER_PROFILE_KV` in `60-profiles.js` (stashed per profile on every switch).
   Push your own live data to browsers with `server.emit('push', { type: 'mods', data })`; the page gets it
   with `ctx.on('mods', fn)`.
 

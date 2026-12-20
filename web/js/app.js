@@ -141,7 +141,20 @@ function renderShell() {
   clear(root, h('div.app', sidebar, h('div.main', topbar, state.bannerEl, state.contentEl)));
   state.page = null;
 
-  const update = (st) => { if (st) { renderSwitch(st); renderStatus(st); renderBanners(st); } };
+  let profileId = (s.status || server)?.profile?.id ?? null;
+  const update = (st) => {
+    if (!st) return;
+    renderSwitch(st); renderStatus(st); renderBanners(st);
+    // another profile went live (from this tab, another tab or a scheduled switch): every page's data is now stale
+    const pid = st.profile?.id ?? null;
+    if (pid !== profileId) {
+      const was = profileId; profileId = pid;
+      if (was && pid && state.page && state.page !== 'profiles') {
+        const info = pageList.find((p) => p.id === state.page);
+        if (info) { toast(`Now showing ${st.profile.name}`, { sub: 'The server switched profiles' }); mountPage(info, parsePath().sub); }
+      }
+    }
+  };
   update(s.status || server);
   state.shellOffs = [s.on('status', update), s.on('connection', (ok) => {
     document.getElementById('conn-dot').className = `dot ${ok ? 'green' : 'red'}`;
@@ -233,7 +246,9 @@ function renderBanners(st) {
   if (st.busy) items.push(h('div.banner.blue', h('span.spinner'), h('div.grow', st.busy, '…')));
   if (st.restartRequired?.length && sv === 'active') {
     items.push(h('div.banner.gold', icon('restart'), h('div.grow', h('b', 'Restart to apply: '), st.restartRequired.join(' · ')),
-      btn('Restart when empty', { size: 'sm', icon: 'hourglass', onclick: () => srv(state.sid).post('/power/schedule', { mode: 'empty' }).then(() => toast('Restarts when the last player leaves')) }),
+      st.pendingRestart
+        ? btn('Cancel scheduled restart', { size: 'sm', icon: 'x', kind: 'ghost', onclick: () => srv(state.sid).post('/power/schedule', { mode: 'cancel' }).then(() => toast('Scheduled restart cancelled')) })
+        : btn('Restart when empty', { size: 'sm', icon: 'hourglass', onclick: () => srv(state.sid).post('/power/schedule', { mode: 'empty' }).then(() => toast('Restarts when the last player leaves')) }),
       btn('Restart now', { size: 'sm', kind: 'primary', icon: 'restart', onclick: () => restartFlow(st) })));
   }
   clear(state.bannerEl, items);
@@ -267,10 +282,11 @@ function palette() {
   const close = () => ov.remove();
   ov.addEventListener('mousedown', (e) => { if (e.target === ov) close(); });
   let items = []; let active = 0;
+  const sv = st.service?.state; const up = sv === 'active' || sv === 'activating';
   const actions = [
-    { label: 'Start server', icon: 'play', run: () => p.power('start') },
-    { label: 'Restart server', icon: 'restart', run: () => restartFlow(store(sid).status || st) },
-    { label: 'Restart when empty', icon: 'hourglass', run: () => p.post('/power/schedule', { mode: 'empty' }) },
+    up ? null : { label: 'Start server', icon: 'play', run: () => p.power('start').then(() => toast('Starting…')) },
+    up ? { label: 'Restart server', icon: 'restart', run: () => restartFlow(store(sid).status || st) } : null,
+    up ? { label: 'Restart when empty', icon: 'hourglass', run: () => p.post('/power/schedule', { mode: 'empty' }).then(() => toast('Restarts when the last player leaves')) } : null,
     { label: 'Save the world now', icon: 'save', run: () => p.command('save-all').then(() => toast.ok('World saved')) },
     { label: 'Back up now', icon: 'archive', run: () => navigate(`/${sid}/backups?new=1`) },
     { label: 'Install a mod', icon: 'package', run: () => navigate(`/${sid}/mods/browse`) },
@@ -285,7 +301,7 @@ function palette() {
     const match = (s) => !ql || s.toLowerCase().includes(ql);
     for (const pg of pageList) if (match(`${pg.label} ${pg.keys}`)) items.push({ group: 'Pages', label: pg.label, icon: pg.icon, run: () => navigate(`/${sid}/${pg.id}`) });
     for (const pl of (store(sid).status?.players || [])) if (match(pl.name)) items.push({ group: 'Online players', label: pl.name, head: pl.name, run: () => navigate(`/${sid}/players?p=${encodeURIComponent(pl.name)}`) });
-    for (const a of actions) if (match(a.label)) items.push({ group: 'Actions', ...a });
+    for (const a of actions) if (a && match(a.label)) items.push({ group: 'Actions', ...a });
     if (ql && !qv.startsWith('/') && /^[A-Za-z0-9_]{3,16}$/.test(qv)) items.push({ group: 'Players', label: `Look up player “${qv}”`, icon: 'user', run: () => navigate(`/${sid}/players?p=${encodeURIComponent(qv)}`) });
     active = Math.min(active, Math.max(0, items.length - 1));
     let last = null;

@@ -19,7 +19,7 @@ export default {
     // ---------- header ----------
     const rangeSeg = seg(RANGES, range, (v) => { range = v; history.replaceState(null, '', `/${ctx.sid}/performance${v === '1h' ? '' : `?range=${v}`}`); load(); });
     const liveTag = h('span.pf-live', h('span.dot.green'), 'Live');
-    el.append(h('div.page-head', h('div.grow', h('h1', 'Performance'), h('p', 'How smoothly the server runs over time. Sampled every 10 seconds while it’s up.')), h('div.row', liveTag, rangeSeg)));
+    el.append(h('div.page-head', h('div.grow', h('p', 'How smoothly the server runs over time. Sampled every 10 seconds while it’s up.')), h('div.row', liveTag, rangeSeg)));
 
     // ---------- current values ----------
     const now = h('div.pf-now');

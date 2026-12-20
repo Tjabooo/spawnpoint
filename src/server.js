@@ -34,6 +34,10 @@ export class McServer extends EventEmitter {
     this.fifo = c.console?.fifo ? await this.host.expand(c.console.fifo) : null;
     this.startScript = c.startScript ? await this.host.expand(c.startScript) : null;
     this.backupDir = await this.host.expand(c.backupDir || path.posix.join(path.posix.dirname(this.dir), 'backups'));
+    // Profiles (src/modules/60-profiles.js): the server folder is a symlink into <profiles>/<id>; backups go per profile.
+    const link = (await this.host.sh(`[ -L ${q(this.dir)} ] && readlink ${q(this.dir)} || true`).catch(() => '')).trim();
+    this.baseBackupDir = this.backupDir;
+    if (link) { this.profileId = path.posix.basename(link.replace(/\/+$/, '')); this.backupDir = path.posix.join(this.baseBackupDir, this.profileId); }
     this.unit = c.service?.unit || null;
     this.scope = c.service?.scope === 'system' ? '' : '--user';
     await this.reloadProperties().catch((e) => this.#setError(`cannot read server.properties: ${e.message}`));
@@ -80,6 +84,7 @@ export class McServer extends EventEmitter {
 
   // Re-read server.properties and rebuild RCON/management connections (e.g. after switching profiles).
   async reconnect() {
+    this.tail?.restart();
     await this.reloadProperties();
     await this.#connectChannels();
     this.status.version = null; this.lastCpu = null; this.heapPid = null; this.status.heapMaxMB = null;
@@ -145,7 +150,7 @@ export class McServer extends EventEmitter {
       try {
         const reply = await this.rcon.command(cmd);
         this.status.channels.rcon = true;
-        if (echo) this.emit('console', { t: Date.now(), kind: 'reply', text: stripFormatting(reply), source });
+        if (echo && String(reply).trim()) this.emit('console', { t: Date.now(), kind: 'reply', text: stripFormatting(reply), source });
         return { via: 'rcon', reply: stripFormatting(reply) };
       } catch (e) {
         this.status.channels.rcon = false;
@@ -213,9 +218,9 @@ export class McServer extends EventEmitter {
         return;
       }
       if ((marks.has(left) || said.size === 0) && !said.has(left)) {
-        said.add(left);
+        const first = !said.size; said.add(left);
         const t = left >= 60 && left % 60 === 0 ? `${left / 60} minute${left === 60 ? '' : 's'}` : `${left} second${left === 1 ? '' : 's'}`;
-        this.say(`Server restarting in ${t}.`).catch(() => {});
+        this.say(`Server restarting in ${t}.`, { quiet: !first }).catch(() => {});
       }
     };
     tick(); this.countdownTimer = setInterval(tick, 250);
@@ -231,9 +236,11 @@ export class McServer extends EventEmitter {
   }
 
   // Broadcast a server message (management API system message, else /say).
-  async say(text) {
+  // quiet: don't add it to the activity/chat history (countdown ticks after the first warning)
+  async say(text, { quiet = false } = {}) {
     if (this.mgmt?.connected) {
-      try { await this.mgmt.call('server/system_message', [{ message: { literal: text }, overlay: false }]); return; } catch { /* fall back */ }
+      // system messages never reach latest.log, so tell listeners (activity/chat) ourselves; the /say fallback is logged
+      try { await this.mgmt.call('server/system_message', [{ message: { literal: text }, overlay: false }]); if (!quiet) this.emit('broadcast', { text }); return; } catch { /* fall back */ }
     }
     await this.command(`say ${text}`, { echo: false });
   }

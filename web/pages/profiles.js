@@ -14,7 +14,7 @@ export default {
       catch (e) { clear(el, empty('alert', 'Profiles unavailable', e.message)); }
     };
 
-    clear(el, h('div.page-head', h('div.grow', h('h1', 'Profiles'), h('p', 'Separate worlds that share one address.'))), skeleton(4, 18));
+    clear(el, h('div.page-head', h('div.grow', h('p', 'Separate worlds that share one address.'))), skeleton(4, 18));
     await load();
     const sw = ctx.query.get('switch');
     if (sw && data?.profiles.find((p) => p.id === sw)) switchDialog(data.profiles.find((p) => p.id === sw));
@@ -28,7 +28,7 @@ export default {
       const others = data.profiles.filter((p) => !p.active);
       clear(el,
         h('div.page-head',
-          h('div.grow', h('h1', 'Profiles'), h('p', `${plural(data.profiles.length, 'profile')} on ${ctx.status?.address || 'this server'}. Each has its own world, mods, settings, whitelist and Minecraft version; switching takes about a minute.`)),
+          h('div.grow', h('p', `${plural(data.profiles.length, 'profile')} on ${ctx.status?.address || 'this server'}. Each has its own world, mods, settings, whitelist and Minecraft version; switching takes about a minute.`)),
           btn('New profile', { icon: 'plus', kind: 'primary', onclick: () => createDialog() })),
         data.pending ? pendingBanner() : null,
         active ? activeCard(active) : null,
@@ -215,7 +215,7 @@ export default {
       src.addEventListener('change', () => { from = src.value; });
       const modes = [
         ['new-world', 'globe', 'New world', 'Same Minecraft version, mods and settings; a freshly generated world.'],
-        ['fresh', 'sparkles', 'Clean server', 'Same Minecraft version, no mods, default-ish settings, new world.'],
+        ['fresh', 'sparkles', 'Clean server', 'Same Minecraft version and settings, but no mods or mod configs, and a new world.'],
         ['copy', 'copy', 'Exact copy', 'Everything, including the world. Good for a test copy or a fork.'],
       ];
       const modeWrap = h('div.pf-modes');

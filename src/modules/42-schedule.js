@@ -173,7 +173,7 @@ export default function schedule(ctx) {
       if (!s.running) return false;
       if (!said || m <= 10 || m % 60 === 0) {
         const t = m >= 60 ? `${m / 60} minute${m === 60 ? '' : 's'}` : `${m} second${m === 1 ? '' : 's'}`;
-        await s.say(`Server ${verb} in ${t}.`).catch(() => {});
+        await s.say(`Server ${verb} in ${t}.`, { quiet: said }).catch(() => {});
         said = true;
       }
     }
